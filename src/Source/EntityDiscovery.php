@@ -19,17 +19,22 @@
 	 *              discoverAllEntities() parcourt récursivement le dossier des entités déduit de GeneratorConfig, convertit
 	 *              chaque fichier en FQCN, ignore les classes non chargeables, non mappées, les superclasses mappées et les
 	 *              embarquables, puis retourne la liste triée.
+	 *              Une classe mappée dont Doctrine ne peut pas lire les métadonnées (mapping invalide, configuration ou
+	 *              DATABASE_URL incorrecte) arrête la commande avec la cause réelle au lieu d'être ignorée.
 	 */
 
 	declare(strict_types=1);
 
 	namespace SocioLink\ApiResourceBundle\Source;
 
-	use Exception;
+	use Throwable;
+	use RuntimeException;
 	use FilesystemIterator;
 	use RecursiveIteratorIterator;
 	use RecursiveDirectoryIterator;
 	use Doctrine\ORM\EntityManagerInterface;
+	use Doctrine\ORM\Mapping\ClassMetadata;
+	use Doctrine\ORM\Mapping\ClassMetadataFactory;
 	use Symfony\Component\Console\Style\SymfonyStyle;
 
 	/**
@@ -68,14 +73,13 @@
 				return null;
 			}
 
-			try {
-				$this->entityManager->getClassMetadata($arg);
-			}
-			catch (Exception) {
-				$io->error(sprintf('"%s" n\'est pas une entité Doctrine valide (aucun mapping trouvé).', $arg));
+			if ($this->metadataFactory()->isTransient($arg)) {
+				$io->error(sprintf('"%s" n\'est pas une entité Doctrine (aucun mapping trouvé).', $arg));
 
 				return null;
 			}
+
+			$this->loadMetadata($arg);
 
 			return [$arg];
 		}
@@ -100,6 +104,7 @@
 				return [];
 			}
 
+			$factory  = $this->metadataFactory();
 			$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($entityDir, FilesystemIterator::SKIP_DOTS));
 			$entities = [];
 
@@ -116,12 +121,12 @@
 					continue;
 				}
 
-				try {
-					$metadata = $this->entityManager->getClassMetadata($fqcn);
-				}
-				catch (Exception) {
+				/* Seule une classe sans mapping est écartée ; un mapping illisible arrête la commande (voir loadMetadata()). */
+				if ($factory->isTransient($fqcn)) {
 					continue; /* pas une entité (classe utilitaire, énumération…) */
 				}
+
+				$metadata = $this->loadMetadata($fqcn);
 
 				if ($metadata->isMappedSuperclass || $metadata->isEmbeddedClass) {
 					continue;
@@ -133,5 +138,48 @@
 			sort($entities);
 
 			return $entities;
+		}
+
+		/* ── Chargement des métadonnées ─── */
+
+		/**
+		 * Retourne la fabrique de métadonnées, en rendant explicite l'échec du démarrage de Doctrine.
+		 *
+		 * L'EntityManager est un service paresseux : il n'est construit qu'ici, avec sa connexion. Une
+		 * DATABASE_URL mal formée (variables non définies hors du conteneur, par exemple) échoue donc à cet
+		 * endroit, avant toute entité ; le message indique où chercher.
+		 *
+		 * @throws RuntimeException Si l'EntityManager ne peut pas être construit
+		 */
+		private function metadataFactory(): ClassMetadataFactory {
+			try {
+				return $this->entityManager->getMetadataFactory();
+			}
+			catch (Throwable $e) {
+				throw new RuntimeException(sprintf('Doctrine n\'a pas pu démarrer (vérifiez DATABASE_URL et les variables d\'environnement qu\'elle utilise) : %s', $e->getMessage()), 0, $e);
+			}
+		}
+
+		/**
+		 * Charge les métadonnées Doctrine d'une classe mappée, en rendant l'échec explicite.
+		 *
+		 * La classe est déjà reconnue comme mappée (isTransient() faux) : un échec ici vient donc d'un
+		 * mapping invalide ou de la configuration Doctrine (par exemple une DATABASE_URL mal formée parce
+		 * que ses variables ne sont pas définies hors du conteneur). L'ignorer ferait croire qu'il n'y a
+		 * aucune entité ; on arrête donc la commande avec la cause réelle.
+		 *
+		 * @param class-string $fqcn
+		 *
+		 * @return ClassMetadata<object>
+		 *
+		 * @throws RuntimeException Si Doctrine ne peut pas lire le mapping de la classe
+		 */
+		private function loadMetadata(string $fqcn): ClassMetadata {
+			try {
+				return $this->entityManager->getClassMetadata($fqcn);
+			}
+			catch (Throwable $e) {
+				throw new RuntimeException(sprintf('Impossible de lire le mapping Doctrine de "%s" : %s', $fqcn, $e->getMessage()), 0, $e);
+			}
 		}
 	}
