@@ -19,6 +19,7 @@
 	 *              seul gabarit sans dupliquer les autres.
 	 *              Configuré pour générer du PHP et non du HTML : aucun échappement automatique, et strict_variables actif
 	 *              pour qu'une variable manquante dans un gabarit soit une erreur plutôt qu'une chaîne vide silencieuse.
+	 *              Expose la fonction file_header('description'), qui écrit le bloc Copyright du fichier (voir FileHeader).
 	 */
 
 	declare(strict_types=1);
@@ -26,7 +27,9 @@
 	namespace SocioLink\ApiResourceBundle\Twig;
 
 	use Twig\Environment;
+	use Twig\TwigFunction;
 	use Twig\Loader\FilesystemLoader;
+	use SocioLink\ApiResourceBundle\Source\FileHeader;
 	use SocioLink\ApiResourceBundle\Source\GeneratorConfig;
 
 	/**
@@ -51,7 +54,7 @@
 		 * Paramètre $bundleTemplatesDir : dossier des gabarits livrés avec le bundle.
 		 * Paramètre $config             : configuration résolue (dossier de surcharge éventuel).
 		 */
-		public static function create(string $bundleTemplatesDir, GeneratorConfig $config): Environment {
+		public static function create(string $bundleTemplatesDir, GeneratorConfig $config, FileHeader|null $fileHeader = null): Environment {
 			$paths = [];
 
 			if ($config->templatesDirectory !== null && $config->templatesDirectory !== '') {
@@ -65,7 +68,13 @@
 			$paths[] = $bundleTemplatesDir;
 
 			/* Du code PHP est généré, pas du HTML : aucun échappement ; une variable manquante est une erreur, pas une chaîne vide. */
-			return new Environment(new FilesystemLoader($paths), ['autoescape' => false, 'strict_variables' => true]);
+			$twig       = new Environment(new FilesystemLoader($paths), ['autoescape' => false, 'strict_variables' => true]);
+			$fileHeader ??= new FileHeader($config);
+
+			/* file_header('description') : bloc Copyright du fichier, ou rien sans titulaire configuré (voir FileHeader). */
+			$twig->addFunction(new TwigFunction('file_header', $fileHeader->twigFragment(...)));
+
+			return $twig;
 		}
 
 		/* Indique si le chemin est absolu (Unix « / », ou Windows « C:\ » / « C:/ »). */

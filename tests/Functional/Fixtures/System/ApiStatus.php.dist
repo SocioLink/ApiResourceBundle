@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+namespace __NS__\System;
+
+/* Valeurs de la liste fermée du trait SharedStatusTrait : les libellés de x-enumDescriptions reprennent ces constantes. */
+final class ApiStatus
+{
+    public const string ACTIVE = 'active';
+
+    public const string ARCHIVED = 'archived';
+}

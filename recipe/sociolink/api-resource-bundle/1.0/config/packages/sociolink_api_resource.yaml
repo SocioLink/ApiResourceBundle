@@ -28,6 +28,21 @@ when@dev: &sociolink_api_resource
         #     catalogue_interface: Filters\CollectionFiltersInterface   # contrat des catalogues (à fournir dans le projet)
         #     status_parameter: System\Filter\StatusParameter           # paramètre status obligatoire (à fournir)
         #     realm_parameter: System\Filter\RealmParameter             # paramètre realm obligatoire (à fournir)
+        # openapi:                             # documentation produite par --with-openapi
+        #     namespace: OpenApi               # classes <Entité>OpenApi et décorateur OpenApiFactory, relatif à root_namespace
+        #     shared_class: System\ApiDoc      # textes partagés (erreurs, phrases, champs des traits), relatif ou absolu
+        #     iri_prefix: /api                 # préfixe des IRI d'exemple, ex. /profile/api derrière la passerelle
+        #     guard_test:
+        #         namespace: App\Tests\Architecture   # test garde-fou OpenApiDocumentationTest
+        #         directory: tests/Architecture
+        #     roles:
+        #         enabled: true                # security et phrase « Rôle requis » sur chaque opération
+        #         admin: ROLE_SOCIOLINK_ADMIN  # rôle qui ouvre toutes les opérations (null : aucun)
+        #         read: ROLE_{ENTITY}_READ     # Get, GetCollection, Query, QueryCollection
+        #         write: ROLE_{ENTITY}_WRITE   # Post, Patch, toggle, upload
+        # copyright:                           # bloc Copyright des fichiers générés ; sans titulaire, aucun bloc
+        #     holder: null                     # ex. SocioLINK SAS ; --copyright-holder le remplace pour une exécution
+        #     author: null                     # ex. Prénom NOM <adresse>
         # templates_directory: null            # gabarits Twig prioritaires (surcharge)
 
 when@test: *sociolink_api_resource

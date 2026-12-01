@@ -15,7 +15,7 @@
 	 * Description: Objet de valeur immuable portant l'ensemble des options d'une exécution de generate:resource.
 	 *              Modes mutuellement exclusifs (onlyResource, withProvider, toggleBoolean, detachBoolean, all) et options
 	 *              indépendantes (force, reinit, dryRun, preview, withTests, subResources, graphqlFilters, withMercure,
-	 *              publicMercure). fromFlags() applique les règles implicites (--preview implique --dry-run).
+	 *              publicMercure, withOpenapi). fromFlags() applique les règles implicites (--preview implique --dry-run).
 	 *              Les méthodes de décision (generatesArtifacts, linksArtifactsToResource, usesToggleEndpoint,
 	 *              includesSoftDeleteInUpdate, isReadOnly) centralisent l'interprétation des options pour les générateurs.
 	 */
@@ -68,6 +68,9 @@
 		 *                             directive mercure n'est injectée
 		 * @param bool $publicMercure  --public : avec --with-mercure, injecte mercure: true (mises à jour
 		 *                             publiées publiquement). Sans effet, et refusé par la commande, sans --with-mercure
+		 * @param bool $withOpenapi    --with-openapi : génère les squelettes de la documentation OpenAPI (classes de textes,
+		 *                             ApiDoc, openapi/security/#[ApiProperty], décorateur, test garde-fou). Sans lui, la
+		 *                             génération est celle de la 2.2
 		 * @param bool $graphqlFilters --graphql-filters : conservé pour rétrocompatibilité ; les paramètres de filtrage
 		 *                             (QueryParameter) sont désormais appliqués nativement à REST et GraphQL via #[ApiResource]
 		 */
@@ -76,6 +79,7 @@
 			public bool $withProvider = false, public bool $toggleBoolean = false, public bool $detachBoolean = false,
 			public bool $all = false, public bool $dryRun = false, public bool $preview = false, public bool $interactive = false, public bool $withTests = false,
 			public bool $subResources = false, public bool $graphqlFilters = false, public bool $withMercure = false, public bool $publicMercure = false,
+			public bool $withOpenapi = false,
 		) {}
 
 		/**
@@ -96,6 +100,7 @@
 		 * @param bool|null $graphqlFilters
 		 * @param bool|null $withMercure
 		 * @param bool|null $publicMercure
+		 * @param bool|null $withOpenapi
 		 *
 		 * @return \SocioLink\ApiResourceBundle\Source\GenerationOptions
 		 */
@@ -104,6 +109,7 @@
 			bool|null $withProvider = null, bool|null $toggleBoolean = null, bool|null $detachBoolean = null,
 			bool|null $all = null, bool|null $dryRun = null, bool|null $preview = null, bool|null $interactive = null, bool|null $withTests = null,
 			bool|null $subResources = null, bool|null $graphqlFilters = null, bool|null $withMercure = null, bool|null $publicMercure = null,
+			bool|null $withOpenapi = null,
 		): self {
 			$detachBoolean  ??= false;
 			$toggleBoolean  ??= false;
@@ -120,6 +126,7 @@
 			$graphqlFilters ??= false;
 			$withMercure    ??= false;
 			$publicMercure  ??= false;
+			$withOpenapi    ??= false;
 
 			/* --preview implique --dry-run */
 			if ($preview) {
@@ -130,6 +137,7 @@
 				force        : $force, reinit: $reinit, onlyResource: $onlyResource, withProvider: $withProvider, toggleBoolean: $toggleBoolean,
 				detachBoolean: $detachBoolean, all: $all, dryRun: $dryRun, preview: $preview, interactive: $interactive, withTests: $withTests,
 				subResources : $subResources, graphqlFilters: $graphqlFilters, withMercure: $withMercure, publicMercure: $publicMercure,
+				withOpenapi  : $withOpenapi,
 			);
 		}
 
@@ -169,6 +177,13 @@
 		 */
 		public function includesSoftDeleteInUpdate(): bool {
 			return !$this->toggleBoolean && !$this->detachBoolean;
+		}
+
+		/**
+		 * Indique si la documentation OpenAPI est générée (--with-openapi), quel que soit le mode.
+		 */
+		public function generatesOpenApi(): bool {
+			return $this->withOpenapi;
 		}
 
 		/**

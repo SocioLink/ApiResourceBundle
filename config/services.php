@@ -17,7 +17,7 @@
 	 *              La liste des services est EXPLICITE (aucun chargement par glob) pour ne jamais enregistrer par mégarde
 	 *              une classe utilitaire ou un objet de valeur : analyseurs (FieldAnalyser, FilterDefinitionBuilder,
 	 *              NamespaceResolver), générateurs (DtoBuilder, ProcessorBuilder, ProviderBuilder, FilterCatalogueBuilder,
-	 *              TestBuilder), injecteur
+	 *              OpenApiBuilder, TestBuilder) et nommage OpenApi (OpenApiNaming), injecteur
 	 *              d'attributs, découverte des entités, orchestrateur et services console (fabrique d'options, menu,
 	 *              résumé).
 	 *              Tous les services sont privés et autowirés ; les contrats ResourceGeneratorInterface et
@@ -32,8 +32,14 @@
 	use SocioLink\ApiResourceBundle\Source\DtoBuilder;
 	use SocioLink\ApiResourceBundle\Source\TestBuilder;
 	use SocioLink\ApiResourceBundle\Source\FieldAnalyser;
+	use SocioLink\ApiResourceBundle\Source\FileHeader;
 	use SocioLink\ApiResourceBundle\Source\GeneratorConfig;
 	use SocioLink\ApiResourceBundle\Source\ProviderBuilder;
+	use SocioLink\ApiResourceBundle\Source\OpenApiBuilder;
+	use SocioLink\ApiResourceBundle\Source\OpenApiNaming;
+	use SocioLink\ApiResourceBundle\Source\PhpSourceEditor;
+	use SocioLink\ApiResourceBundle\Source\OpenApiDocumenter;
+	use SocioLink\ApiResourceBundle\Source\OpenApiFieldInspector;
 	use SocioLink\ApiResourceBundle\Source\EntityDiscovery;
 	use SocioLink\ApiResourceBundle\Console\EntitySelector;
 	use SocioLink\ApiResourceBundle\Console\SummaryPrinter;
@@ -62,7 +68,8 @@
 		/* ── Services de génération ─── */
 		foreach ([
 			         NamespaceResolver::class, FieldAnalyser::class, FilterDefinitionBuilder::class, FilterCatalogueBuilder::class, DtoBuilder::class,
-			         ProcessorBuilder::class, ProviderBuilder::class, TestBuilder::class, EntityAttributeInjector::class,
+			         ProcessorBuilder::class, ProviderBuilder::class, TestBuilder::class, FileHeader::class, OpenApiNaming::class, OpenApiBuilder::class,
+			         PhpSourceEditor::class, OpenApiFieldInspector::class, OpenApiDocumenter::class, EntityAttributeInjector::class,
 			         EntityDiscovery::class, GenerateResourceService::class,
 			         GenerationOptionsFactory::class, EntitySelector::class, SummaryPrinter::class,
 		         ] as $class) {
@@ -76,7 +83,7 @@
 		/* ── Moteur de gabarits dédié ─── */
 		$services->set('sociolink_api_resource.twig', Environment::class)
 		         ->factory([TwigEnvironmentFactory::class, 'create'])
-		         ->args([dirname(__DIR__) . '/templates', service(GeneratorConfig::class)]);
+		         ->args([dirname(__DIR__) . '/templates', service(GeneratorConfig::class), service(FileHeader::class)]);
 
 		/* ── Commande ─── */
 		$services->set(GenerateResourceCommand::class)->autoconfigure();

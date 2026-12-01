@@ -1,0 +1,279 @@
+<?php
+{{ file_header("Garde-fou de la documentation OpenAPI : chaque opération porte openapi, chaque champ d'entrée (DTO) et de sortie (ressource) porte #[ApiProperty] avec un exemple, et les textes des classes OpenApi et d'ApiDoc sont rédigés ; mode rapport tant que DOC_BLOCKING vaut false") }}
+declare(strict_types=1);
+
+namespace {{ namespace }};
+
+use ApiPlatform\Metadata\ApiProperty;
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
+use Doctrine\Common\Collections\Collection;
+use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use ReflectionClass;
+use ReflectionClassConstant;
+use ReflectionNamedType;
+use ReflectionProperty;
+use ReflectionUnionType;
+
+/**
+ * Documentation OpenAPI portée par le code :
+ *   - chaque opération REST d'une ressource porte openapi: new OpenApiOperation(...) ;
+ *   - chaque propriété publique d'un DTO (entrée) et chaque propriété exposée d'une ressource (sortie : publique ou lue
+ *     par un accesseur get/is/has, sauf readable: false et #[Ignore]) porte #[ApiProperty] avec un exemple ; pas
+ *     d'exemple exigé pour une liste (tableau, Collection) : le schéma de ses éléments le porte ;
+ *   - les textes des classes <Entité>OpenApi et d'ApiDoc sont rédigés : chaîne non vide, exemple (_EXAMPLE) non nul,
+ *     libellé de chaque valeur d'une liste fermée (_CHOICES) non vide.
+ *
+ * Généré par generate:resource --with-openapi, une seule fois : une régénération ne réécrit jamais ce fichier.
+ */
+final class OpenApiDocumentationTest extends TestCase
+{
+    /** false = mode rapport (les manques sont listés dans DOC_REPORT, le test passe) ; true = tout manque fait échouer le test. */
+    public const bool DOC_BLOCKING = false;
+
+    /** Rapport des manques, relatif à la racine du projet. */
+    public const string DOC_REPORT = 'var/openapi-documentation-report.txt';
+
+    private const string ROOT_NAMESPACE = '{{ root_namespace }}';
+
+    private const string SOURCE_DIR = '{{ source_dir }}';
+
+    private const string ENTITY_NAMESPACE = '{{ entity_namespace }}';
+
+    private const string DTO_NAMESPACE = '{{ dto_namespace }}';
+
+    private const string OPENAPI_NAMESPACE = '{{ openapi_namespace }}';
+
+    private const string SHARED_CLASS = '{{ shared_class }}';
+
+    /** Attributs du sérialiseur qui retirent une propriété de la sortie. */
+    private const array IGNORE_ATTRIBUTES = ['Symfony\Component\Serializer\Attribute\Ignore', 'Symfony\Component\Serializer\Annotation\Ignore'];
+
+    public function testEverythingIsDocumentedForOpenApi(): void
+    {
+        $entities = self::classesIn(self::ENTITY_NAMESPACE);
+        $missing  = [];
+
+        self::assertNotSame([], $entities, 'Aucune entité trouvée sous ' . self::ENTITY_NAMESPACE);
+
+        foreach (self::classesIn(self::DTO_NAMESPACE) as $dto) {
+            foreach ($dto->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+                if (!$property->isStatic()) {
+                    array_push($missing, ...self::propertyGaps($dto, $property, 'entrée'));
+                }
+            }
+        }
+
+        foreach ($entities as $class) {
+            $resources = $class->getAttributes(ApiResource::class);
+
+            if ($resources === []) {
+                continue;
+            }
+
+            foreach (self::exposedProperties($class) as $property) {
+                array_push($missing, ...self::propertyGaps($class, $property, 'sortie'));
+            }
+
+            foreach ($resources as $attribute) {
+                foreach ($attribute->newInstance()->getOperations() ?? [] as $operation) {
+                    if (!$operation->getOpenapi() instanceof OpenApiOperation) {
+                        $missing[] = sprintf('opération %s %s %s : openapi absent', $class->getShortName(), $operation->getMethod(), $operation->getUriTemplate() ?? '(défaut)');
+                    }
+                }
+            }
+        }
+
+        $textClasses = self::classesIn(self::OPENAPI_NAMESPACE);
+
+        if (class_exists(self::SHARED_CLASS)) {
+            $textClasses[] = new ReflectionClass(self::SHARED_CLASS);
+        }
+
+        foreach ($textClasses as $class) {
+            foreach ($class->getReflectionConstants(ReflectionClassConstant::IS_PUBLIC) as $constant) {
+                array_push($missing, ...self::constantGaps($class, $constant));
+            }
+        }
+
+        file_put_contents(self::projectRoot() . '/' . self::DOC_REPORT, sprintf("%d manques de documentation OpenAPI\n\n%s\n", count($missing), implode("\n", $missing)));
+
+        if (self::DOC_BLOCKING) {
+            self::assertSame([], $missing, sprintf('%d manques de documentation OpenAPI (détail : %s)', count($missing), self::DOC_REPORT));
+        } else {
+            $this->addToAssertionCount(1);
+        }
+    }
+
+    /**
+     * Manques d'un texte : chaîne vide, exemple (_EXAMPLE) nul, libellé vide d'une valeur de liste fermée (_CHOICES).
+     *
+     * @param ReflectionClass<object> $class
+     *
+     * @return list<string>
+     */
+    private static function constantGaps(ReflectionClass $class, ReflectionClassConstant $constant): array
+    {
+        $label = sprintf('texte  %s::%s', $class->getShortName(), $constant->getName());
+        $value = $constant->getValue();
+
+        if (str_ends_with($constant->getName(), '_EXAMPLE')) {
+            return $value === null ? [$label . ' : exemple à rédiger'] : [];
+        }
+
+        if (str_ends_with($constant->getName(), '_CHOICES') && is_array($value)) {
+            $gaps = [];
+
+            foreach ($value as $choice => $text) {
+                if (trim((string) $text) === '') {
+                    $gaps[] = sprintf('%s : libellé de « %s » à rédiger', $label, $choice);
+                }
+            }
+
+            return $gaps;
+        }
+
+        return is_string($value) && trim($value) === '' ? [$label . ' : à rédiger'] : [];
+    }
+
+    /**
+     * Manques structurels d'une propriété : #[ApiProperty] absent, ou exemple absent (sauf liste). Les textes eux-mêmes
+     * sont contrôlés dans les classes de textes, une seule fois.
+     *
+     * @param ReflectionClass<object> $class
+     *
+     * @return list<string>
+     */
+    private static function propertyGaps(ReflectionClass $class, ReflectionProperty $property, string $side): array
+    {
+        $label      = sprintf('%-6s %s::$%s', $side, $class->getShortName(), $property->getName());
+        $attributes = $property->getAttributes(ApiProperty::class);
+
+        if ($attributes === []) {
+            return [$label . ' : #[ApiProperty] absent'];
+        }
+
+        $arguments = $attributes[0]->getArguments();
+
+        if (!self::isListType($property) && !array_key_exists('example', $arguments) && !array_key_exists('example', $arguments['schema'] ?? [])) {
+            return [$label . ' : example absent'];
+        }
+
+        return [];
+    }
+
+    /**
+     * Propriétés sérialisées d'une ressource : publiques, ou lues par un accesseur public (get, is, has), héritées et
+     * issues des traits comprises ; sauf readable: false et #[Ignore].
+     *
+     * @param ReflectionClass<object> $class
+     *
+     * @return list<ReflectionProperty>
+     */
+    private static function exposedProperties(ReflectionClass $class): array
+    {
+        $properties = [];
+
+        for ($current = $class; $current !== false; $current = $current->getParentClass()) {
+            foreach ($current->getProperties() as $property) {
+                $name = $property->getName();
+
+                if (isset($properties[$name]) || $property->isStatic() || self::hidden($property)) {
+                    continue;
+                }
+
+                $exposed = $property->isPublic();
+
+                foreach (['get', 'is', 'has'] as $prefix) {
+                    $method  = $prefix . ucfirst($name);
+                    $exposed = $exposed || ($class->hasMethod($method) && $class->getMethod($method)->isPublic());
+                }
+
+                if ($exposed) {
+                    $properties[$name] = $property;
+                }
+            }
+        }
+
+        return array_values($properties);
+    }
+
+    private static function hidden(ReflectionProperty $property): bool
+    {
+        foreach ($property->getAttributes(ApiProperty::class) as $attribute) {
+            if (($attribute->getArguments()['readable'] ?? true) === false) {
+                return true;
+            }
+        }
+
+        foreach (self::IGNORE_ATTRIBUTES as $ignore) {
+            if ($property->getAttributes($ignore) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /* Liste : type array, iterable ou Collection. */
+    private static function isListType(ReflectionProperty $property): bool
+    {
+        $type  = $property->getType();
+        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+
+        foreach ($types as $named) {
+            if ($named instanceof ReflectionNamedType && (in_array($named->getName(), ['array', 'iterable'], true) || is_a($named->getName(), Collection::class, true))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Classes concrètes (ni abstraites, ni interfaces, ni traits, ni énumérations) d'un espace de noms du projet, triées.
+     *
+     * @return list<ReflectionClass<object>>
+     */
+    private static function classesIn(string $namespace): array
+    {
+        $relative = substr($namespace, strlen(self::ROOT_NAMESPACE) + 1);
+        $root     = self::projectRoot() . '/' . self::SOURCE_DIR . '/' . str_replace('\\', '/', $relative);
+
+        if (!is_dir($root)) {
+            return [];
+        }
+
+        $classes = [];
+
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+            if (!str_ends_with($file->getFilename(), '.php')) {
+                continue;
+            }
+
+            $path  = str_replace('\\', '/', $file->getPathname());
+            $class = $namespace . '\\' . str_replace('/', '\\', substr($path, strlen($root) + 1, -4));
+
+            if (!class_exists($class)) {
+                continue;
+            }
+
+            $reflection = new ReflectionClass($class);
+
+            if (!$reflection->isAbstract() && !$reflection->isEnum()) {
+                $classes[] = $reflection;
+            }
+        }
+
+        usort($classes, static fn (ReflectionClass $a, ReflectionClass $b): int => $a->getName() <=> $b->getName());
+
+        return $classes;
+    }
+
+    private static function projectRoot(): string
+    {
+        return str_replace('\\', '/', dirname(__DIR__, {{ root_levels }}));
+    }
+}

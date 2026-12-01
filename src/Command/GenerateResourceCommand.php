@@ -19,8 +19,9 @@
 	 *              hors terminal, sans jamais traiter implicitement toutes les entités.
 	 *              La commande ne fait que de l'orchestration : validation des options (GenerationOptionsFactory), menu
 	 *              (EntitySelector), nettoyage --reinit confirmé et limité aux entités traitées, barre de progression,
-	 *              génération par entité (ResourceGeneratorInterface), signalement des types Doctrine non reconnus et
-	 *              résumé (SummaryPrinter).
+	 *              génération par entité (ResourceGeneratorInterface), fichiers communs de fin d'exécution (--with-openapi),
+	 *              signalement des types Doctrine non reconnus, résumé (SummaryPrinter) et avis quand aucun titulaire de
+	 *              bloc Copyright n'est connu (--copyright-holder remplace copyright.holder le temps d'une exécution).
 	 *              Code de sortie : 0 si toutes les entités ont été traitées, 1 si une option est invalide, si une entité
 	 *              est introuvable ou si au moins une génération a échoué (les autres entités sont tout de même traitées).
 	 */
@@ -38,6 +39,7 @@
 	use Symfony\Component\Console\Input\InputInterface;
 	use Symfony\Component\Console\Output\OutputInterface;
 	use SocioLink\ApiResourceBundle\Source\FieldAnalyser;
+	use SocioLink\ApiResourceBundle\Source\FileHeader;
 	use SocioLink\ApiResourceBundle\Console\SummaryPrinter;
 	use SocioLink\ApiResourceBundle\Source\GeneratorConfig;
 	use SocioLink\ApiResourceBundle\Console\EntitySelector;
@@ -80,6 +82,7 @@
 		public function __construct(
 			private readonly ResourceGeneratorInterface $generator, private readonly EntityDiscoveryInterface $entityDiscovery, private readonly GenerationOptionsFactory $optionsFactory,
 			private readonly EntitySelector             $entitySelector, private readonly SummaryPrinter $summaryPrinter, private readonly GeneratorConfig $config, private readonly FieldAnalyser $fieldAnalyser,
+			private readonly FileHeader                 $fileHeader,
 		) {
 			parent::__construct();
 		}
@@ -107,6 +110,8 @@
 				->addOption('graphql-filters', null, InputOption::VALUE_NONE, 'Conservée pour compatibilité : les filtres sont désormais appliqués nativement à GraphQL.')
 				->addOption('with-mercure', null, InputOption::VALUE_NONE, 'Injecte la directive mercure dans #[ApiResource] (privée par défaut).')
 				->addOption('public', null, InputOption::VALUE_NONE, 'Avec --with-mercure : mercure: true (mises à jour publiques) au lieu de mercure privé.')
+				->addOption('with-openapi', null, InputOption::VALUE_NONE, 'Génère les squelettes de la documentation OpenAPI : classes <Entité>OpenApi, ApiDoc, attributs openapi/security/#[ApiProperty], décorateur et test garde-fou. Complète l\'existant sans rien écraser.')
+				->addOption('copyright-holder', null, InputOption::VALUE_REQUIRED, 'Titulaire du bloc Copyright pour cette exécution (remplace copyright.holder).')
 				->setHelp(<<<'HELP'
                     Sans argument, dans un terminal, un menu numéroté (entités regroupées par namespace, « All » en dernier)
                     permet de choisir l'entité à traiter. Sans terminal (CI, --no-interaction), indiquez une entité ou « * ».
@@ -116,6 +121,8 @@
                       php bin/console generate:resource '*' --force        # toutes les entités, sans menu
                       php bin/console generate:resource Article --with-mercure           # mercure: ['private' => true]
                       php bin/console generate:resource Article --with-mercure --public  # mercure: true
+                      php bin/console generate:resource '*' --with-openapi               # documentation OpenAPI à rédiger
+                      php bin/console generate:resource Article --copyright-holder="Injobyte SAS"
                     HELP
 				);
 		}
@@ -134,6 +141,9 @@
 
 					return Command::FAILURE;
 				}
+
+				/* Titulaire du bloc Copyright de cette exécution : --copyright-holder l'emporte sur la configuration. */
+				$this->fileHeader->overrideHolder($input->getOption('copyright-holder'));
 
 				if ($options->isReadOnly()) {
 					$label = $options->preview ? 'MODE APERÇU' : 'MODE DRY-RUN';
@@ -226,6 +236,13 @@
 				$progressBar->finish();
 				$io->newLine(2);
 
+				/* Fichiers communs à toutes les entités (--with-openapi : ApiDoc, traits, décorateur, test garde-fou). */
+				$shared = $this->generator->finishRun($options, $io);
+
+				if ($shared !== []) {
+					$results['(fichiers communs)'] = $shared;
+				}
+
 				$unrecognizedTypes = $this->fieldAnalyser->getUnrecognizedTypes();
 
 				if ($unrecognizedTypes !== []) {
@@ -239,6 +256,11 @@
 				$this->fieldAnalyser->resetUnrecognizedTypes();
 
 				$errors = $this->summaryPrinter->print($io, $results, $total, $options);
+
+				/* Le bundle sert plusieurs projets : sans titulaire, il n'en devine aucun et le dit. */
+				if ($this->fileHeader->holder() === null) {
+					$io->note('Bloc Copyright non écrit : titulaire non configuré (copyright.holder ou --copyright-holder).');
+				}
 
 				if ($errors > 0) {
 					return Command::FAILURE;

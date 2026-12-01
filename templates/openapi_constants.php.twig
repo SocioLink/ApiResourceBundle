@@ -1,0 +1,20 @@
+<?php
+{{ file_header(file_description) }}
+declare(strict_types=1);
+
+namespace {{ namespace }};
+{% if uses_block != '' %}
+
+{{ uses_block }}
+{% endif %}
+
+/**
+ * {{ class_doc }}
+ *
+ * Générée par generate:resource --with-openapi, puis à rédiger : une régénération n'écrase jamais ce fichier, elle
+ * n'y ajoute que les constantes manquantes. Le test garde-fou OpenApiDocumentationTest liste ce qui reste à écrire.
+ */
+final class {{ class_name }}
+{
+{{ constants_block }}
+}

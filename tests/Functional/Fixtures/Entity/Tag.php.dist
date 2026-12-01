@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace __NS__\Entity;
+
+use __NS__\System\SharedStatusTrait;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity]
+class Tag
+{
+    use SharedStatusTrait;
+
+    #[ORM\Id, ORM\GeneratedValue, ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\Column(length: 40)]
+    private string $label = '';
+
+    public function getLabel(): string
+    {
+        return $this->label;
+    }
+}

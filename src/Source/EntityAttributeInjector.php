@@ -94,6 +94,7 @@
 			'ApiPlatform\\Metadata\\QueryParameter',
 			'ApiPlatform\\Metadata\\GraphQl\\Query',
 			'ApiPlatform\\Metadata\\GraphQl\\QueryCollection',
+			'ApiPlatform\\OpenApi\\Model\\Operation',
 			'ApiPlatform\\Doctrine\\Orm\\Filter\\BooleanFilter',
 			'ApiPlatform\\Doctrine\\Orm\\Filter\\ChainFilter',
 			'ApiPlatform\\Doctrine\\Orm\\Filter\\ComparisonFilter',
@@ -257,7 +258,8 @@
 						return 'skipped';
 					}
 
-					$source = substr($source, 0, $attribute['start']) . substr($source, $attribute['end']); /* remplacement : on retire l'ancienne */
+					/* Remplacement : on retire l'ancienne, avec les imports générés (ex. classe OpenApi) qu'elle était seule à référencer. */
+					$source = $this->removeOrphanGeneratedImports(substr($source, 0, $attribute['start']) . substr($source, $attribute['end']));
 					break;
 				}
 			}
@@ -649,7 +651,7 @@
 		 * ajouté à la main, qui n'est de toute façon pas dans la liste) est conservé.
 		 */
 		private function removeOrphanGeneratedImports(string $source): string {
-			$usePattern = '/^[ \t]*use\s+([^;\s]+)\s*;[ \t]*\r?\n/m';
+			$usePattern = '/^[ \t]*use\s+([^;\s]+)(?:\s+as\s+(\w+))?\s*;[ \t]*\r?\n/m';
 
 			/* Corps du fichier sans aucune ligne `use` : sert à savoir si un nom court est encore référencé. */
 			$body = (string)preg_replace('/^[ \t]*use\s+[^;]+;[ \t]*\r?\n/m', '', $source);
@@ -663,7 +665,8 @@
 						return $match[0];
 					}
 
-					$short = substr($fqcn, (int)strrpos($fqcn, '\\') + 1);
+					/* Nom court référencé dans le fichier : l'alias (`use … as OpenApiOperation`) s'il y en a un. */
+					$short = ($match[2] ?? '') !== '' ? $match[2] : substr($fqcn, (int)strrpos($fqcn, '\\') + 1);
 
 					return preg_match('/\b' . preg_quote($short, '/') . '\b/', $body) === 1 ? $match[0] : '';
 				},
@@ -687,6 +690,11 @@
 
 			/* Catalogues de filtres générés (<Entité>Filters). */
 			if (str_starts_with($fqcn, $this->config->filterNamespace . '\\') && str_ends_with($fqcn, 'Filters')) {
+				return true;
+			}
+
+			/* Classes de textes générées par --with-openapi (<Entité>OpenApi) et classe partagée ApiDoc. */
+			if ((str_starts_with($fqcn, $this->config->openapiNamespace . '\\') && str_ends_with($fqcn, 'OpenApi')) || $fqcn === $this->config->openapiSharedClass) {
 				return true;
 			}
 

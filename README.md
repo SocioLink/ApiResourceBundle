@@ -32,6 +32,9 @@ installation actuelle) ou `api-platform/core` (qui remplace ces composants). Les
 composer require --dev api-platform/test
 ```
 
+Le code généré référence `ApiPlatform\OpenApi\Model\Operation` (paquet `api-platform/openapi`, présent dans tout
+projet `api-platform/symfony`) dès que la documentation OpenAPI est générée (voir [Documentation OpenAPI](#documentation-openapi)).
+
 Le bundle reconnaît sans configuration le type Doctrine `phone_number`
 d'[odolbeau/phone-number-bundle](https://github.com/odolbeau/phone-number-bundle) (`^4.2`, voir
 [Types Doctrine personnalisés](#types-doctrine-personnalisés)). Ce bundle n'est **pas** une dépendance
@@ -154,8 +157,8 @@ Les entités sont regroupées par namespace (ordre alphabétique), numérotées 
 
 | Option            | Effet                                                                                                                                               |
 |-------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| `--force` / `-f`  | Écrase les fichiers existants et réinjecte `#[ApiResource]`.                                                                                        |
-| `--reinit` / `-r` | Avec `--force` : supprime les dossiers `DTO/<Entité>` et `State/<Entité>` des **seules** entités traitées (confirmation demandée dans un terminal), et retire de ces entités les sous-ressources dont la relation (`toProperty`) n'existe plus. |
+| `--force` / `-f`  | Écrase les fichiers existants et réinjecte `#[ApiResource]`. Les classes de textes `<Entité>OpenApi` et `ApiDoc` ne sont **jamais** écrasées : seules leurs constantes manquantes y sont ajoutées. |
+| `--reinit` / `-r` | Avec `--force` : supprime les dossiers `DTO/<Entité>` et `State/<Entité>` des **seules** entités traitées (confirmation demandée dans un terminal), et retire de ces entités les sous-ressources dont la relation (`toProperty`) n'existe plus. Ne supprime **pas** les classes `<Entité>OpenApi` (textes écrits à la main). |
 
 ### Mutuellement exclusives (une seule à la fois)
 
@@ -178,6 +181,8 @@ Les entités sont regroupées par namespace (ordre alphabétique), numérotées 
 | `--graphql-filters` | Conservée pour compatibilité : le catalogue de filtres est déjà relié à `QueryCollection`, donc à GraphQL. |
 | `--with-mercure`    | Injecte la directive `mercure` (**privée** par défaut : `mercure: ['private' => true]`).                                           |
 | `--public`          | Avec `--with-mercure` : `mercure: true` (mises à jour publiées **publiquement**) au lieu de privées. Refusé sans `--with-mercure`. |
+| `--with-openapi`    | Génère les squelettes de la documentation OpenAPI (voir [Documentation OpenAPI](#documentation-openapi)) ; complète aussi une ressource déjà générée, **sans** `--force` et sans rien écraser. Sans cette option, la génération est celle de la 2.2. |
+| `--copyright-holder` | Titulaire du bloc Copyright pour cette exécution (remplace `copyright.holder`, voir [Bloc Copyright](#bloc-copyright)). |
 
 Sans `--with-mercure`, **aucune** directive `mercure` n'est injectée.
 
@@ -195,6 +200,141 @@ sont tout de même générées.
 | `<Entité>Upload<Champ>Dto` + Processor | `PATCH /{id}/<champ>` multipart, pour chaque `#[Vich\UploadableField]`  |
 | `<Entité>Provider`                     | `GET /{id}` avec chargement des relations ToOne (`--with-provider`)     |
 | `<Entité>Filters`                      | Catalogue de filtres de la collection, REST et GraphQL (voir ci-dessous) |
+| `<Entité>OpenApi`                      | Textes OpenAPI de la ressource (`--with-openapi`, voir [Documentation OpenAPI](#documentation-openapi)) |
+
+## Documentation OpenAPI
+
+`--with-openapi` pose les **squelettes** de la documentation OpenAPI : des textes vides, rangés dans des classes de
+constantes, et le code qui les référence. Il travaille sur le code tel qu'il est : une ressource générée hier est complétée
+sans `--force`, et **rien de déjà rédigé n'est écrasé**. Seuls les constantes, arguments, attributs et fichiers manquants
+sont ajoutés ; une seconde exécution ne modifie aucun fichier.
+
+```bash
+php bin/console generate:resource '*' --toggle-boolean --with-openapi
+```
+
+### Ce qui est généré ou complété
+
+| Où | Quoi |
+|----|------|
+| `#[ApiResource]` de l'entité | `description: <Entité>OpenApi::RESOURCE_DESC` ; sur chaque opération REST sans `openapi:`, `openapi: new OpenApiOperation(summary: …, description: …)` ; sur chaque opération REST et GraphQL sans `security:`, le rôle requis (voir [Rôles](#rôles)). Une opération complétée s'écrit un argument par ligne, `uriTemplate` d'abord. |
+| Champs exposés de l'entité | `#[ApiProperty(description: …, example: …)]` : propriétés publiques ou lues par un accesseur `get`/`is`/`has`, sauf `readable: false` et `#[Ignore]`. Pas d'exemple pour une liste ou une `Collection`. |
+| Champs d'un trait ou d'une classe parente | Le même attribut, posé **une seule fois** sur la propriété du trait (ou du parent), avec des textes rangés dans `ApiDoc`. |
+| DTO | `#[ApiProperty(description: '')]` (jamais rédigé), ou son absence, devient l'attribut documenté, avec **la même constante** que le champ de l'entité ; `required: true` quand la propriété porte `NotNull` ou `NotBlank` (sans `allowNull: true`). |
+| Listes fermées | `openapiContext: ['x-enumDescriptions' => …_CHOICES]`, dont les clés reprennent les constantes de l'`Assert\Choice(choices: [...])`. |
+| `OpenApi/<Sous-espace>/<Entité>OpenApi.php` | Créée ou complétée : `RESOURCE_DESC`, `<OP>_SUMMARY` / `<OP>_DESC`, `FIELD_<CHAMP>`, `FIELD_<CHAMP>_EXAMPLE`, `FIELD_<CHAMP>_CHOICES` (seulement les constantes que le code référence). |
+| `System/ApiDoc.php` (`openapi.shared_class`) | Créée ou complétée : exemples (UUID, dates, `IRI_PREFIX`), erreurs de la passerelle Developer (401, 403, 429) et de l'API (400, 404, 422), `ERRORS_READ` / `ERRORS_LIST` / `ERRORS_WRITE` / `ERRORS_TOGGLE`, phrases communes (merge-patch, toggle, corbeille, effacement, statut), phrase du rôle requis et champs partagés. |
+| `OpenApi/OpenApiFactory.php` | Créé s'il manque : décore `api_platform.openapi.factory` et range les tags par module (`x-tagGroups`), libellés à traduire dans `MODULE_LABELS`. |
+| `tests/Architecture/OpenApiDocumentationTest.php` | Créé s'il manque : garde-fou (voir ci-dessous). |
+
+Les `<OP>` suivent les opérations de `#[ApiResource]` :
+
+| `<OP>`                     | Opération                                                                                  |
+|----------------------------|--------------------------------------------------------------------------------------------|
+| `GET`, `LIST`              | `Get`, `GetCollection`                                                                     |
+| `CREATE`, `UPDATE`         | `Post`, `Patch`                                                                            |
+| `TOGGLE`                   | `Patch /{id}/toggle` (`--toggle-boolean`)                                                  |
+| `<CHAMP>` (`IT_ACTIVE`)    | `Patch` d'un booléen détaché (`--detach-boolean`) : le nom du champ en `MAJUSCULES_SOULIGNÉES` |
+| `UPLOAD_<CHAMP>`           | endpoint d'upload multipart                                                                |
+| `LIST_BY_<PARENT>`         | liste d'une sous-ressource (`--sub-resources`), déclarée dans la classe de l'entité **enfant** |
+
+Exemple sur une ressource existante :
+
+| `<OP>`                     | Opération                                                                                  |
+|----------------------------|--------------------------------------------------------------------------------------------|
+| `GET`, `LIST`              | `Get`, `GetCollection` (toujours)                                                          |
+| `CREATE`, `UPDATE`         | `Post`, `Patch` (toujours ; nus en `--only-resource` et `--all`)                           |
+| `TOGGLE`                   | `Patch /{id}/toggle` (`--toggle-boolean`, au moins un booléen)                             |
+| `<CHAMP>` (`IT_ACTIVE`)    | `Patch` d'un booléen détaché (`--detach-boolean`) : le nom du champ en `MAJUSCULES_SOULIGNÉES` |
+| `UPLOAD_<CHAMP>`           | endpoint d'upload multipart                                                                |
+| `LIST_BY_<PARENT>`         | liste d'une sous-ressource (`--sub-resources`), déclarée dans la classe de l'entité **enfant** |
+
+```php
+#[ApiResource(
+    description: GenderOpenApi::RESOURCE_DESC,
+    operations: [
+        new Get(
+            openapi: new OpenApiOperation(summary: GenderOpenApi::GET_SUMMARY, description: GenderOpenApi::GET_DESC . ApiDoc::ERRORS_READ . ApiDoc::ROLE_REQUIRED . '`ROLE_GENDER_READ`' . ApiDoc::ROLE_ADMIN),
+            security: "is_granted('ROLE_SOCIOLINK_ADMIN') or is_granted('ROLE_GENDER_READ')",
+        ),
+        new Patch(
+            uriTemplate: '/genders/{id}/toggle',
+            openapi: new OpenApiOperation(summary: GenderOpenApi::TOGGLE_SUMMARY, description: GenderOpenApi::TOGGLE_DESC . ApiDoc::ERRORS_TOGGLE . ApiDoc::ROLE_REQUIRED . '`ROLE_GENDER_WRITE`' . ApiDoc::ROLE_ADMIN),
+            security: "is_granted('ROLE_SOCIOLINK_ADMIN') or is_granted('ROLE_GENDER_WRITE')",
+            input: GenderToggleDto::class,
+            processor: GenderToggleProcessor::class,
+        ),
+        /* … */
+    ],
+    /* … */
+)]
+class Gender
+{
+    #[ORM\Column(length: 255, unique: true)]
+    #[Assert\NotBlank]
+    #[ApiProperty(description: GenderOpenApi::FIELD_HEAD_LINE, example: GenderOpenApi::FIELD_HEAD_LINE_EXAMPLE)]
+    protected string|null $headLine = null;
+}
+```
+
+```php
+final class GenderOpenApi
+{
+    /* Ressource */
+    public const string RESOURCE_DESC = '';
+
+    /* Opérations */
+    public const string GET_SUMMARY = '';
+    public const string GET_DESC = '';
+    /* … */
+
+    /* Champs */
+    public const string FIELD_ID = '';
+    public const mixed FIELD_ID_EXAMPLE = ApiDoc::UUID_EXAMPLE;   // exemple déduit du mapping
+    public const string FIELD_HEAD_LINE = '';
+    public const mixed FIELD_HEAD_LINE_EXAMPLE = null;            // à rédiger
+}
+```
+
+Une description d'opération assemble le texte rédigé (`GET_DESC`), les erreurs communes d'`ApiDoc` et la phrase
+« Rôle requis : `ROLE_…` ; les jetons administrateur ont tous les droits. ». Les exemples déductibles sont préremplis :
+identifiant UUID, date et heure, booléen (`false`), IRI d'une relation vers une ressource
+(`ApiDoc::IRI_PREFIX . '/config/genders/' . ApiDoc::UUID_EXAMPLE`) ; les autres valent `null` et restent à rédiger.
+
+`--force` réinjecte le bloc `#[ApiResource]` (les arguments `openapi`/`security` générés sont ensuite reposés) mais
+**n'écrase jamais** une classe de textes ; `--reinit` ne la supprime pas. `--dry-run` et `--preview` n'écrivent rien.
+
+### Rôles
+
+Avec `openapi.roles.enabled` (par défaut), chaque opération reçoit `security` :
+
+- `ROLE_<ENTITÉ>_READ` pour `Get`, `GetCollection`, `Query` et `QueryCollection` ;
+- `ROLE_<ENTITÉ>_WRITE` pour `Post`, `Patch` (modification, toggle, upload) ;
+- `<ENTITÉ>` est le nom court en `MAJUSCULES_SOULIGNÉES` (`LicenceCategory` → `LICENCE_CATEGORY`) ;
+- l'expression est `is_granted('<admin>') or is_granted('<rôle>')`, le rôle administrateur (`openapi.roles.admin`) ouvrant
+  toutes les opérations.
+
+Un `security` déjà écrit n'est jamais remplacé ; la phrase de la description cite alors le rôle qu'il contrôle.
+
+### Test garde-fou
+
+`OpenApiDocumentationTest` contrôle :
+
+- chaque opération REST porte `openapi` ;
+- chaque propriété de DTO et chaque champ exposé d'une ressource porte `#[ApiProperty]`, avec un exemple (sauf liste) ;
+- chaque texte des classes `<Entité>OpenApi` et d'`ApiDoc` est rédigé : chaîne non vide, exemple non nul, libellé de
+  chaque valeur de liste fermée.
+
+Il écrit la liste des manques dans `var/openapi-documentation-report.txt`. Il est généré avec `DOC_BLOCKING = false` (mode
+rapport) : passez-le à `true` quand le rapport est vide, pour qu'un manque fasse échouer la CI.
+
+## Bloc Copyright
+
+Chaque fichier généré (DTO, processeurs, providers, filtres, tests, classes OpenApi, `ApiDoc`, décorateur, garde-fou)
+commence par le bloc Copyright du projet, indenté d'une tabulation après `<?php`, avec la date de génération et une
+description en français du rôle du fichier. Le bundle sert plusieurs projets : titulaire et auteur se configurent
+(`copyright.holder`, `copyright.author`), et `--copyright-holder="…"` remplace le titulaire le temps d'une exécution.
+**Sans titulaire, aucun bloc n'est écrit**, et la commande l'annonce (« Bloc Copyright non écrit : titulaire non configuré »).
 
 ## Filtres générés
 
@@ -205,7 +345,11 @@ Chaque entité reçoit un **catalogue de filtres** `<Entité>Filters`, classe de
 
 ```php
 #[ApiResource(
-    operations: [new Get(), new GetCollection(extraProperties: ['collection_filters' => ArticleFilters::class]), /* … */],
+    operations: [
+        new Get(/* … */),
+        new GetCollection(/* … */, extraProperties: ['collection_filters' => ArticleFilters::class]),
+        /* … */
+    ],
     graphQlOperations: [new Query(), new QueryCollection(paginationType: 'page', extraProperties: ['collection_filters' => ArticleFilters::class])],
 )]
 class Article { /* … */ }
@@ -310,6 +454,21 @@ sociolink_api_resource:
         catalogue_interface     : Filters\CollectionFiltersInterface   # contrat des catalogues (à fournir)
         status_parameter        : System\Filter\StatusParameter      # paramètre status obligatoire (à fournir)
         realm_parameter         : System\Filter\RealmParameter       # paramètre realm obligatoire (à fournir)
+    openapi               :                          # documentation de --with-openapi (voir « Documentation OpenAPI »)
+        namespace   : OpenApi                        # <Entité>OpenApi et OpenApiFactory, relatif à root_namespace → App\OpenApi
+        shared_class: System\ApiDoc                  # textes partagés, relatif à root_namespace ou absolu ; créée si absente
+        iri_prefix  : /api                           # préfixe des IRI d'exemple, ex. /profile/api derrière la passerelle
+        guard_test  :
+            namespace: App\Tests\Architecture        # test garde-fou OpenApiDocumentationTest
+            directory: tests/Architecture
+        roles       :
+            enabled: true                            # security et phrase « Rôle requis » sur chaque opération
+            admin  : ROLE_SOCIOLINK_ADMIN            # rôle qui ouvre toutes les opérations (null : aucun)
+            read   : ROLE_{ENTITY}_READ              # Get, GetCollection, Query, QueryCollection
+            write  : ROLE_{ENTITY}_WRITE             # Post, Patch (modification, toggle, upload)
+    copyright             :                          # bloc Copyright des fichiers générés (voir « Bloc Copyright »)
+        holder: null                                 # ex. SocioLINK SAS ; sans titulaire, aucun bloc
+        author: null                                 # ex. Prénom NOM <adresse> ; sans auteur, ligne Author omise
     templates_directory   : null            # gabarits Twig prioritaires (surcharge), relatif au projet ou absolu
 ```
 
@@ -342,12 +501,19 @@ src/
 │       └── ArticleUpdateDto.php
 ├── Filters/
 │   └── ArticleFilters.php
-└── State/
-    └── Article/
-        ├── ArticleCreateProcessor.php
-        └── ArticleUpdateProcessor.php
+├── OpenApi/                          (si --with-openapi)
+│   ├── ArticleOpenApi.php
+│   └── OpenApiFactory.php
+├── State/
+│   └── Article/
+│       ├── ArticleCreateProcessor.php
+│       └── ArticleUpdateProcessor.php
+└── System/
+    └── ApiDoc.php                    (si --with-openapi)
 
 tests/
+├── Architecture/
+│   └── OpenApiDocumentationTest.php  (si --with-openapi)
 └── Functional/
     └── Article/
         └── ArticleApiTest.php        (si --with-tests)

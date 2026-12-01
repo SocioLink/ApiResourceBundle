@@ -48,6 +48,7 @@
 			$modified             = 0;
 			$created              = 0;
 			$skipped              = 0;
+			$documented           = 0;
 			$errors               = 0;
 			$totalBooleans        = 0;
 			$totalUploads         = 0;
@@ -68,11 +69,14 @@
 					$entitiesWithUploads++;
 				}
 
-				match ($result['entity'] ?? 'error') {
-					'skipped'            => $skipped++,
-					'not_found', 'error' => $errors++,
-					default              => $modified++,
-				};
+				/* Les fichiers communs de fin d'exécution (--with-openapi) n'ont pas de clé « entity ». */
+				if (isset($result['_stats'])) {
+					match ($result['entity'] ?? 'error') {
+						'skipped'            => $skipped++,
+						'not_found', 'error' => $errors++,
+						default              => $modified++,
+					};
+				}
 
 				foreach ($result as $key => $value) {
 					if ($key === 'entity' || $key === '_stats' || !is_string($value)) {
@@ -80,6 +84,8 @@
 					}
 
 					match ($value) {
+						'unchanged'          => null, /* rien ne manquait : rien à signaler */
+						'documented'         => $documented++,
 						'skipped'            => $skipped++,
 						'error', 'not_found' => $errors++,
 						default              => $created++,
@@ -117,6 +123,10 @@
 				$io->writeln('<comment>Sous-ressources :</comment> OneToMany incluses');
 			}
 
+			if ($options->generatesOpenApi()) {
+				$io->writeln('<comment>OpenApi :</comment> squelettes de documentation générés ou complétés (rien de rédigé n\'est écrasé)');
+			}
+
 			if ($options->graphqlFilters) {
 				$io->writeln('<comment>GraphQL :</comment> filtres activés (inclus par défaut : le catalogue est relié à QueryCollection)');
 			}
@@ -131,8 +141,12 @@
 			$io->writeln($totalUploads > 0 ? sprintf('  • %d champ(s) File dans %d entité(s)', $totalUploads, $entitiesWithUploads) : '  • Aucun champ File détecté');
 			$io->writeln($totalBooleans > 0 ? sprintf('  • %d champ(s) booléen(s) dans %d entité(s)', $totalBooleans, $entitiesWithBooleans) : '  • Aucun champ booléen détecté');
 			$io->writeln(sprintf('  • %d entité(s) modifiée(s) — #[ApiResource] injecté', $modified));
-			$io->writeln(sprintf('  • %d fichier(s) créé(s) — DTOs · Processors · Providers · Filtres', $created));
+			$io->writeln(sprintf('  • %d fichier(s) créé(s) — DTOs · Processors · Providers · Filtres · OpenApi', $created));
 			$io->writeln(sprintf('  • %d fichier(s) ignoré(s) — utiliser --force pour écraser', $skipped));
+
+			if ($options->generatesOpenApi()) {
+				$io->writeln(sprintf('  • %d fichier(s) existant(s) complété(s) — documentation OpenAPI (entités, DTO, traits, classes de textes)', $documented));
+			}
 
 			if ($errors > 0) {
 				$io->writeln(sprintf('  • <error>%d erreur(s) — vérifiez les droits et les logs</error>', $errors));

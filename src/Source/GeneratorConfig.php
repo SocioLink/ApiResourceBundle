@@ -18,7 +18,9 @@
 	 *              des entités, DTOs et State (stockés en absolu), espace de noms et dossier des tests générés, rôle
 	 *              d'administration, champs système exclus des CreateDto et UpdateDto, booléens soft-delete/soft-erase,
 	 *              champs exclus des filtres, tri sur les relations ToOne, catalogues de filtres (espace de noms, contrat
-	 *              et paramètres status/realm de l'application) et dossier de surcharge des gabarits.
+	 *              et paramètres status/realm de l'application), documentation OpenApi de --with-openapi (espace de noms des
+	 *              classes de textes, classe partagée ApiDoc, préfixe des IRI d'exemple, test garde-fou, rôles par
+	 *              opération), bloc Copyright des fichiers générés (titulaire, auteur) et dossier de surcharge des gabarits.
 	 *              Les valeurs par défaut reproduisent les conventions historiques : un projet standard n'a aucune
 	 *              configuration à écrire. Le chemin du projet est normalisé en séparateurs « / » (Windows compris).
 	 */
@@ -115,6 +117,39 @@
 		/** FQCN du paramètre de filtre « realm » obligatoire, propre à l'application (ex. 'App\System\Filter\RealmParameter'). */
 		public string $realmParameterClass;
 
+		/** Espace de noms absolu des classes de constantes OpenApi générées (ex. 'App\OpenApi'). */
+		public string $openapiNamespace;
+
+		/** FQCN de la classe de textes partagés (ex. 'App\System\ApiDoc'), créée par --with-openapi si elle manque. */
+		public string $openapiSharedClass;
+
+		/** Préfixe des IRI d'exemple de la documentation (ex. '/profile/api'), sans « / » final. */
+		public string $openapiIriPrefix;
+
+		/** Espace de noms absolu du test garde-fou de la documentation (ex. 'App\Tests\Architecture'). */
+		public string $guardTestNamespace;
+
+		/** Dossier du test garde-fou, relatif au projet (ex. 'tests/Architecture'). */
+		public string $guardTestDirectory;
+
+		/** Vrai si --with-openapi pose `security:` sur les opérations et cite le rôle requis dans leur description. */
+		public bool $rolesEnabled;
+
+		/** Rôle qui ouvre toutes les opérations (ex. 'ROLE_SOCIOLINK_ADMIN'), ou null pour n'en citer aucun. */
+		public string|null $rolesAdmin;
+
+		/** Modèle du rôle de lecture ; {ENTITY} devient le nom court de l'entité en MAJUSCULES_SOULIGNÉES. */
+		public string $rolesRead;
+
+		/** Modèle du rôle d'écriture ; {ENTITY} comme pour $rolesRead. */
+		public string $rolesWrite;
+
+		/** Titulaire du bloc Copyright des fichiers générés (ex. 'SocioLINK SAS'), ou null : aucun bloc écrit. */
+		public string|null $copyrightHolder;
+
+		/** Auteur cité dans le bloc Copyright (ex. 'Xavier KONGOLO <xsompwe@gmail.com>'), ou null : ligne omise. */
+		public string|null $copyrightAuthor;
+
 		/** Dossier absolu du projet, séparateurs normalisés en « / », sans « / » final. */
 		public string $projectDir;
 
@@ -133,6 +168,13 @@
 		 * Paramètre $filterNamespace      : espace de noms des catalogues de filtres, relatif à $rootNamespace.
 		 * Paramètre $filterInterface      : contrat des catalogues, relatif à $rootNamespace.
 		 * Paramètres $status/$realm       : paramètres « status » et « realm » obligatoires, relatifs à $rootNamespace.
+		 * Paramètre $openapiNamespace     : espace de noms des classes OpenApi, relatif à $rootNamespace (un espace de noms déjà
+		 *                                   préfixé par la racine, ex. 'App\OpenApi', est accepté tel quel).
+		 * Paramètre $openapiSharedClass   : classe de textes partagés, relative à $rootNamespace ou absolue.
+		 * Paramètre $openapiIriPrefix     : préfixe des IRI d'exemple (ex. '/profile/api').
+		 * Paramètres $guardTest*          : espace de noms absolu et dossier (relatif au projet) du test garde-fou.
+		 * Paramètres $roles*              : rôles par opération (activation, rôle administrateur, modèles lecture/écriture).
+		 * Paramètres $copyright*          : titulaire et auteur du bloc Copyright des fichiers générés.
 		 */
 		/**
 		 * @param list<string>          $systemFields
@@ -162,6 +204,17 @@
 			string             $filterInterface = 'Filters\\CollectionFiltersInterface',
 			string             $statusParameter = 'System\\Filter\\StatusParameter',
 			string             $realmParameter = 'System\\Filter\\RealmParameter',
+			string             $openapiNamespace = 'OpenApi',
+			string             $openapiSharedClass = 'System\\ApiDoc',
+			string             $openapiIriPrefix = '/api',
+			string             $guardTestNamespace = 'App\\Tests\\Architecture',
+			string             $guardTestDirectory = 'tests/Architecture',
+			bool               $rolesEnabled = true,
+			string|null        $rolesAdmin = 'ROLE_SOCIOLINK_ADMIN',
+			string             $rolesRead = 'ROLE_{ENTITY}_READ',
+			string             $rolesWrite = 'ROLE_{ENTITY}_WRITE',
+			string|null        $copyrightHolder = null,
+			string|null        $copyrightAuthor = null,
 		) {
 			$this->projectDir      = rtrim(str_replace('\\', '/', $projectDir), '/');
 			$this->rootNamespace   = trim($rootNamespace, '\\');
@@ -174,6 +227,20 @@
 			$this->filterInterface      = $this->rootNamespace . '\\' . trim($filterInterface, '\\');
 			$this->statusParameterClass = $this->rootNamespace . '\\' . trim($statusParameter, '\\');
 			$this->realmParameterClass  = $this->rootNamespace . '\\' . trim($realmParameter, '\\');
+
+			$openapiNamespace         = trim($openapiNamespace, '\\');
+			$this->openapiNamespace   = str_starts_with($openapiNamespace, $this->rootNamespace . '\\') ? $openapiNamespace : $this->rootNamespace . '\\' . $openapiNamespace;
+			$openapiSharedClass       = trim($openapiSharedClass, '\\');
+			$this->openapiSharedClass = str_starts_with($openapiSharedClass, $this->rootNamespace . '\\') ? $openapiSharedClass : $this->rootNamespace . '\\' . $openapiSharedClass;
+			$this->openapiIriPrefix   = rtrim($openapiIriPrefix, '/');
+			$this->guardTestNamespace = trim($guardTestNamespace, '\\');
+			$this->guardTestDirectory = trim(str_replace('\\', '/', $guardTestDirectory), '/');
+			$this->rolesEnabled       = $rolesEnabled;
+			$this->rolesAdmin         = $rolesAdmin !== null && trim($rolesAdmin) !== '' ? trim($rolesAdmin) : null;
+			$this->rolesRead          = $rolesRead;
+			$this->rolesWrite         = $rolesWrite;
+			$this->copyrightHolder    = $copyrightHolder !== null && trim($copyrightHolder) !== '' ? trim($copyrightHolder) : null;
+			$this->copyrightAuthor    = $copyrightAuthor !== null && trim($copyrightAuthor) !== '' ? trim($copyrightAuthor) : null;
 			$this->customTypes     = array_map(static fn(string $class): string => ltrim($class, '\\'), $customTypes + self::DEFAULT_CUSTOM_TYPES);
 		}
 	}

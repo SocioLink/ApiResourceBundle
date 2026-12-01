@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace __NS__\System;
+
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+
+/* Champ partagé par plusieurs entités : documenté une seule fois, dans ApiDoc, sur la propriété du trait. */
+trait SharedStatusTrait
+{
+    #[ORM\Column(length: 20)]
+    #[Assert\Choice(choices: [ApiStatus::ACTIVE, ApiStatus::ARCHIVED])]
+    private string $state = ApiStatus::ACTIVE;
+
+    public function getState(): string
+    {
+        return $this->state;
+    }
+}

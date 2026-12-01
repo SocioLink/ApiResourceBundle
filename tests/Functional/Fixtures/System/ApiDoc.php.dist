@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace __NS__\System;
+
+/* Textes partagés de l'application : blocs d'erreurs concaténés aux descriptions OpenAPI (openapi.shared_class). */
+final class ApiDoc
+{
+    public const string ERRORS_READ   = '[erreurs lecture]';
+    public const string ERRORS_LIST   = '[erreurs liste]';
+    public const string ERRORS_WRITE  = '[erreurs écriture]';
+    public const string ERRORS_TOGGLE = '[erreurs bascule]';
+}

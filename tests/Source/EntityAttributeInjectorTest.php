@@ -30,7 +30,7 @@
 	use Symfony\Component\Console\Output\BufferedOutput;
 	use SocioLink\ApiResourceBundle\Source\GeneratorConfig;
 	use SocioLink\ApiResourceBundle\Source\NamespaceResolver;
-	use SocioLink\ApiResourceBundle\Source\GenerationOptions;
+    use SocioLink\ApiResourceBundle\Source\GenerationOptions;
 	use SocioLink\ApiResourceBundle\Source\FilterDefinitionBuilder;
 	use SocioLink\ApiResourceBundle\Source\EntityAttributeInjector;
 

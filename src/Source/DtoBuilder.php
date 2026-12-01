@@ -606,6 +606,13 @@
 		}
 
 		/**
+		 * Attribut #[ApiProperty] préfixé à chaque propriété de DTO : la description (en français) et l'exemple sont
+		 * laissés VIDES, à compléter d'après la feuille de route front (§4 Core / §5 Taxing). Un test d'architecture
+		 * côté API refuse une description vide, ce qui garantit que tout nouveau DTO est documenté avant d'être exposé.
+		 */
+		private const string API_PROPERTY_LINE = "    #[ApiProperty(description: '')]\n";
+
+		/**
 		 * Construit le bloc `use` final : dédupliqué, trié, avec DateTimeImmutable et Assert si nécessaires.
 		 *
 		 * @param list<string> $uses
@@ -615,13 +622,6 @@
 		 *
 		 * @return string Bloc use (sans retour à la ligne final), ou chaîne vide
 		 */
-		/**
-		 * Attribut #[ApiProperty] préfixé à chaque propriété de DTO : la description (en français) et l'exemple sont
-		 * laissés VIDES, à compléter d'après la feuille de route front (§4 Core / §5 Taxing). Un test d'architecture
-		 * côté API refuse une description vide, ce qui garantit que tout nouveau DTO est documenté avant d'être exposé.
-		 */
-		private const string API_PROPERTY_LINE = "    #[ApiProperty(description: '')]\n";
-
 		private function buildUsesBlock(array $uses, bool $needsDt, bool $needsAssert, bool $needsUuid = false, bool $needsApiProperty = false): string {
 			/* ApiProperty : importé dès qu'au moins une propriété porte l'attribut (toujours le cas pour un DTO non vide). */
 			if ($needsApiProperty) {

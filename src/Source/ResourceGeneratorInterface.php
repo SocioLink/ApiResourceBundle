@@ -49,4 +49,11 @@
 		 * @return array<string, string|array{booleanCount: int, uploadCount: int}> Résultat par artefact ('entity', 'createDto', …) et '_stats'
 		 */
 		public function processEntity(string $entityClass, GenerationOptions $options, SymfonyStyle $io): array;
+
+		/**
+		 * Écrit les fichiers communs à toutes les entités traitées (--with-openapi), une fois toutes les entités traitées.
+		 *
+		 * @return array<string, string> Résultat par fichier (chemin écrit, 'unchanged', 'error'), vide sans fichier commun
+		 */
+		public function finishRun(GenerationOptions $options, SymfonyStyle $io): array;
 	}

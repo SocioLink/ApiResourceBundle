@@ -8,6 +8,48 @@ Les ruptures de compatibilité sont signalées par **⚠ Rupture**.
 
 ## [Non publié]
 
+## [2.3.0] — 2026-12-01
+
+Version mineure : tout ce qui suit est sur option (`--with-openapi`) ou sur configuration (`copyright.*`) ; sans elles, la
+génération est celle de la 2.2.0.
+
+### Ajouté
+
+- Option `--with-openapi` : squelettes de la documentation OpenAPI, posés sur le code tel qu'il est (une ressource déjà
+  générée est complétée **sans** `--force`) ; rien de rédigé n'est jamais écrasé, une seconde exécution ne change aucun fichier.
+  - `#[ApiResource]` : `description: <Entité>OpenApi::RESOURCE_DESC`, et sur chaque opération qui n'en a pas
+    `openapi: new OpenApiOperation(summary: …, description: …)` (description = texte rédigé + erreurs communes d'`ApiDoc` +
+    phrase du rôle requis) et `security:` (opérations GraphQL comprises). Une opération complétée s'écrit un argument par ligne.
+  - `#[ApiProperty(description, example)]` sur chaque champ exposé de l'entité, et sur la propriété d'un trait ou d'une classe
+    parente du projet (textes dans `ApiDoc`, une seule fois) ; pas d'exemple pour une liste ou une `Collection`.
+  - DTO : `#[ApiProperty(description: '')]` devient l'attribut documenté, avec la même constante que le champ de l'entité
+    (rédaction unique), et `required: true` sur `NotNull` / `NotBlank` sans `allowNull: true`.
+  - Listes fermées : `openapiContext: ['x-enumDescriptions' => …_CHOICES]`, clés tirées des constantes de l'`Assert\Choice`.
+  - Classes de textes `<Entité>OpenApi` (`RESOURCE_DESC`, `<OP>_SUMMARY` / `<OP>_DESC`, `FIELD_*`, `FIELD_*_EXAMPLE`,
+    `FIELD_*_CHOICES`) et `ApiDoc` (exemples, erreurs 400 / 401 / 403 / 404 / 422 / 429 de la passerelle Developer et de l'API,
+    phrases communes, rôle requis), créées ou complétées des seules constantes manquantes. Exemples déduits du mapping
+    (UUID, dates, booléens, IRI d'une relation), les autres à rédiger.
+  - Rôles par opération : `ROLE_<ENTITÉ>_READ` (Get, GetCollection, Query, QueryCollection) et `ROLE_<ENTITÉ>_WRITE` (Post,
+    Patch), ouverts au rôle administrateur ; un `security` écrit à la main est gardé et cité dans la description.
+  - Décorateur `OpenApiFactory` (`x-tagGroups` par module) et test garde-fou `OpenApiDocumentationTest` (rapport
+    `var/openapi-documentation-report.txt`, `DOC_BLOCKING = false`), créés s'ils manquent, jamais réécrits.
+- Configuration `openapi.*` : `namespace`, `shared_class` (défaut `System\ApiDoc`), `iri_prefix`, `guard_test.*`,
+  `roles.*` (`enabled`, `admin`, `read`, `write`).
+- Bloc Copyright en tête de **chaque** fichier généré (gabarits existants compris), dans la forme des fichiers des projets, avec
+  la date de génération et une description propre au fichier. Titulaire et auteur configurables (`copyright.holder`,
+  `copyright.author`), titulaire remplaçable par `--copyright-holder` ; sans titulaire, aucun bloc et un avis dans la console.
+- Dépendance de développement `api-platform/openapi`.
+
+### Corrigé
+
+- La découverte des entités n'avale plus les erreurs de Doctrine : un EntityManager qui ne démarre pas (par exemple une
+  `DATABASE_URL` mal formée hors du conteneur) ou un mapping illisible arrête la commande avec la cause, au lieu d'un faux
+  « Aucune entité Doctrine trouvée ». Seules les classes sans mapping sont écartées sans message.
+- `DtoBuilder` : la constante `API_PROPERTY_LINE` s'était intercalée entre le docblock de `buildUsesBlock()` et sa méthode, ce
+  qui faisait échouer PHPStan (`composer check`).
+- Le remplacement d'une sous-ressource par `--force` retire les imports générés que l'ancienne était seule à référencer ; les
+  imports avec alias (`use … as …`) sont reconnus.
+
 ## [2.2.0] — 2026-10-20
 
 ### Ajouté
@@ -99,7 +141,8 @@ Première version publiée. Les projets qui suivaient `dev-main` peuvent passer 
   (`uriTemplate : '…'`) : `--force` la remplace au lieu de la dupliquer.
 - `--force --reinit` retire les sous-ressources dont la relation n'existe plus sur l'entité.
 
-[Non publié]: https://github.com/SocioLink/ApiResourceBundle/compare/v2.2.0...HEAD
+[Non publié]: https://github.com/SocioLink/ApiResourceBundle/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/SocioLink/ApiResourceBundle/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/SocioLink/ApiResourceBundle/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/SocioLink/ApiResourceBundle/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/SocioLink/ApiResourceBundle/compare/v1.0.1...v2.0.0

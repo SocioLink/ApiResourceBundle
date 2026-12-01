@@ -78,6 +78,7 @@
 				graphqlFilters: (bool)$input->getOption('graphql-filters'),
 				withMercure   : (bool)$input->getOption('with-mercure'),
 				publicMercure : (bool)$input->getOption('public'),
+				withOpenapi   : (bool)$input->getOption('with-openapi'),
 			);
 		}
 	}

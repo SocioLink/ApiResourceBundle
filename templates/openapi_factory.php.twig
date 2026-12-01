@@ -1,0 +1,94 @@
+<?php
+{{ file_header("Décorateur de la spécification OpenAPI : range les tags des ressources par module (x-tagGroups) pour que les portails Scalar et Redoc ne les listent plus à plat") }}
+declare(strict_types=1);
+
+namespace {{ namespace }};
+
+use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
+use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
+use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
+use ApiPlatform\OpenApi\Model\Tag;
+use ApiPlatform\OpenApi\OpenApi;
+use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
+
+/**
+ * Décore la fabrique OpenAPI d'API Platform : chaque tag (une ressource) est rangé dans le groupe de son module, le
+ * sous-espace de l'entité sous {{ entity_namespace }} (ex. {{ entity_namespace }}\Company\Company → module « Company »).
+ *
+ * La description de chaque tag est celle de la ressource (description: <Entité>OpenApi::RESOURCE_DESC). Les libellés
+ * des modules se rédigent dans MODULE_LABELS ; un module absent de la liste garde son nom.
+ *
+ * Généré par generate:resource --with-openapi, une seule fois : une régénération ne réécrit jamais ce fichier.
+ */
+#[AsDecorator(decorates: 'api_platform.openapi.factory')]
+final readonly class OpenApiFactory implements OpenApiFactoryInterface
+{
+    /** Libellé affiché de chaque module (sous-espace des entités), à traduire. */
+    public const array MODULE_LABELS = [
+{{ module_labels }}
+    ];
+
+    /** Groupe des ressources rangées directement sous l'espace de noms des entités. */
+    public const string DEFAULT_GROUP = 'Général';
+
+    /** Espace de noms des entités, suivi de son séparateur. */
+    private const string ENTITY_NAMESPACE = '{{ entity_namespace }}\\';
+
+    public function __construct(
+        #[AutowireDecorated] private OpenApiFactoryInterface $decorated,
+        private ResourceNameCollectionFactoryInterface $resourceNames,
+        private ResourceMetadataCollectionFactoryInterface $resourceMetadata,
+    ) {
+    }
+
+    /**
+     * Spécification d'API Platform, complétée de l'extension x-tagGroups (groupes triés, tags triés dans chaque groupe).
+     *
+     * @param array<string, mixed> $context
+     */
+    public function __invoke(array $context = []): OpenApi
+    {
+        $openApi = ($this->decorated)($context);
+        $tags    = array_map(static fn (Tag $tag): string => $tag->getName(), $openApi->getTags());
+        $groups  = [];
+
+        foreach ($this->resourceNames->create() as $class) {
+            $label = $this->label($class);
+
+            foreach ($this->resourceMetadata->create($class) as $resource) {
+                $shortName = $resource->getShortName();
+
+                /* Seuls les tags présents dans la spécification : un groupe ne doit citer aucun tag inconnu. */
+                if ($shortName !== null && in_array($shortName, $tags, true)) {
+                    $groups[$label][$shortName] = $shortName;
+                }
+            }
+        }
+
+        ksort($groups);
+        $tagGroups = [];
+
+        foreach ($groups as $label => $names) {
+            sort($names);
+            $tagGroups[] = ['name' => (string) $label, 'tags' => array_values($names)];
+        }
+
+        return $openApi->withExtensionProperty('x-tagGroups', $tagGroups);
+    }
+
+    /**
+     * Libellé du module d'une classe de ressource : le sous-espace sous l'espace des entités, traduit par MODULE_LABELS.
+     */
+    private function label(string $class): string
+    {
+        if (!str_starts_with($class, self::ENTITY_NAMESPACE)) {
+            return self::DEFAULT_GROUP;
+        }
+
+        $relative = substr($class, strlen(self::ENTITY_NAMESPACE));
+        $module   = str_contains($relative, '\\') ? substr($relative, 0, (int) strrpos($relative, '\\')) : '';
+
+        return $module === '' ? self::DEFAULT_GROUP : (self::MODULE_LABELS[$module] ?? $module);
+    }
+}

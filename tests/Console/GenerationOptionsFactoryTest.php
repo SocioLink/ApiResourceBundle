@@ -39,7 +39,7 @@
             $definition = new InputDefinition();
 
             foreach (['force', 'reinit', 'only-resource', 'with-provider', 'toggle-boolean', 'detach-boolean', 'all',
-                      'dry-run', 'preview', 'interactive', 'with-tests', 'sub-resources', 'graphql-filters', 'with-mercure', 'public'] as $name) {
+                      'dry-run', 'preview', 'interactive', 'with-tests', 'sub-resources', 'graphql-filters', 'with-mercure', 'public', 'with-openapi'] as $name) {
                 $definition->addOption(new InputOption($name, null, InputOption::VALUE_NONE));
             }
 

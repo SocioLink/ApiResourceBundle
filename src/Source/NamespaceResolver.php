@@ -118,6 +118,27 @@
 		}
 
 		/*
+		 * Espace de noms de la classe de constantes OpenApi de l'entité : le sous-espace de l'entité sous l'espace de
+		 * noms OpenApi, SANS le nom de l'entité (comme les catalogues de filtres).
+		 *
+		 * Exemple : 'App\Entity\Activity\Market' → 'App\OpenApi\Activity' ; 'App\Entity\Article' → 'App\OpenApi'
+		 */
+		public function getOpenApiNamespace(string $entityClass): string {
+			$sub = $this->getSubPath($entityClass);
+
+			return $sub !== '' ? "{$this->config->openapiNamespace}\\{$sub}" : $this->config->openapiNamespace;
+		}
+
+		/*
+		 * FQCN de la classe de constantes OpenApi de l'entité.
+		 *
+		 * Exemple : 'App\Entity\Activity\Market' → 'App\OpenApi\Activity\MarketOpenApi'
+		 */
+		public function getOpenApiClass(string $entityClass): string {
+			return $this->getOpenApiNamespace($entityClass) . '\\' . $this->getShortClassName($entityClass) . 'OpenApi';
+		}
+
+		/*
 		 * Espace de noms des tests fonctionnels de l'entité.
 		 *
 		 * Exemple : 'App\Entity\Blog\Article' → 'App\Tests\Functional\Blog\Article'
@@ -151,6 +172,15 @@
 		 */
 		public function filterFilePath(string $entityClass): string {
 			return $this->namespaceToDir($this->getFilterClass($entityClass)) . '.php';
+		}
+
+		/*
+		 * Chemin absolu du fichier de la classe de constantes OpenApi de l'entité.
+		 *
+		 * Exemple : 'App\Entity\Activity\Market' → '/projet/src/OpenApi/Activity/MarketOpenApi.php'
+		 */
+		public function openApiFilePath(string $entityClass): string {
+			return $this->namespaceToDir($this->getOpenApiClass($entityClass)) . '.php';
 		}
 
 		/*

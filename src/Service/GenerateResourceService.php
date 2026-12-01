@@ -18,7 +18,8 @@
 	 *              des DTOs et Processors Create/Update, du Provider GET {id}, du Toggle global ou des endpoints par
 	 *              booléen, des endpoints d'upload VichUploader, des tests fonctionnels et des sous-ressources OneToMany,
 	 *              puis injection de #[ApiResource] dans le fichier de l'entité et génération de son catalogue de filtres
-	 *              (<Entité>Filters), écrit seulement quand l'entité y renvoie.
+	 *              (<Entité>Filters), écrit seulement quand l'entité y renvoie, et de la classe de constantes <Entité>OpenApi
+	 *              (sauf --no-openapi) : créée si absente, jamais réécrite si elle existe (constantes manquantes ajoutées).
 	 *              Les fichiers existants ne sont écrasés qu'avec --force ; --dry-run et --preview n'écrivent rien
 	 *              (--preview affiche le code). Une erreur sur une entité est affichée et comptée sans interrompre les
 	 *              autres. cleanBeforeReinit() supprime uniquement les dossiers DTO et State des entités traitées.
@@ -37,6 +38,7 @@
 	use SocioLink\ApiResourceBundle\Source\TestBuilder;
 	use SocioLink\ApiResourceBundle\Source\FieldAnalyser;
 	use SocioLink\ApiResourceBundle\Source\ProviderBuilder;
+	use SocioLink\ApiResourceBundle\Source\OpenApiDocumenter;
 	use SocioLink\ApiResourceBundle\Source\FilterCatalogueBuilder;
 	use SocioLink\ApiResourceBundle\Source\GeneratorConfig;
 	use SocioLink\ApiResourceBundle\Source\ProcessorBuilder;
@@ -64,6 +66,7 @@
 			private NamespaceResolver      $namespaceResolver, private FieldAnalyser $fieldAnalyser, private DtoBuilder $dtoBuilder, private ProcessorBuilder $processorBuilder,
 			private ProviderBuilder        $providerBuilder, private EntityAttributeInjector $entityAttributeInjector, private TestBuilder $testBuilder,
 			private EntityManagerInterface $entityManager, private GeneratorConfig $config, private FilterCatalogueBuilder $filterCatalogueBuilder,
+			private OpenApiDocumenter      $openApiDocumenter,
 		) {
 			$this->filesystem = new Filesystem();
 		}
@@ -297,6 +300,14 @@
 				}
 			}
 
+			/*
+			 * --with-openapi : documentation posée sur l'entité telle qu'elle est (y compris une ressource déjà générée,
+			 * « skipped » sans --force), ses DTO et sa classe de textes. Rien de rédigé n'est écrasé.
+			 */
+			if ($options->generatesOpenApi() && !in_array($result['entity'], ['not_found', 'error'], true)) {
+				$result += $this->openApiDocumenter->documentEntity($entityClass, $metadata, $options, $io);
+			}
+
 			/* Statistiques */
 			$result['_stats'] = ['booleanCount' => count($allBooleanFields), 'uploadCount' => count($uploadFields)];
 
@@ -355,7 +366,37 @@
 					if ($catalogue !== null) {
 						$result["filters{$targetShort}"] = $this->writeFile($this->namespaceResolver->filterFilePath($targetClass), $catalogue, $options, $io);
 					}
+
+					/* La sous-ressource vit dans le fichier de l'enfant : il est documenté à son tour (LIST_BY_<PARENT>). */
+					if ($options->generatesOpenApi()) {
+						foreach ($this->openApiDocumenter->documentEntity($targetClass, $this->entityManager->getClassMetadata($targetClass), $options, $io) as $key => $value) {
+							$result["{$key}:{$targetShort}"] = $value;
+						}
+					}
 				}
+			}
+		}
+
+		/* ── Fin d'exécution ─── */
+
+		/**
+		 * Fichiers communs à toutes les entités traitées : avec --with-openapi, ApiDoc, attributs des traits et classes
+		 * parentes, décorateur OpenApiFactory et test garde-fou ; rien sinon.
+		 *
+		 * @return array<string, string>
+		 */
+		public function finishRun(GenerationOptions $options, SymfonyStyle $io): array {
+			if (!$options->generatesOpenApi()) {
+				return [];
+			}
+
+			try {
+				return $this->openApiDocumenter->finishRun($options, $io);
+			}
+			catch (Throwable $e) {
+				$io->error(sprintf('Documentation OpenAPI : échec des fichiers communs (%s).', $e->getMessage()));
+
+				return ['openapi:shared' => 'error'];
 			}
 		}
 

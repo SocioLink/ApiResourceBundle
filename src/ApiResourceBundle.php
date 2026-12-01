@@ -17,7 +17,8 @@
 	 *              fonctionnels) à partir des entités Doctrine.
 	 *              Déclare l'arbre de configuration `sociolink_api_resource` (espaces de noms et dossiers du projet,
 	 *              dossier et espace de noms des tests, rôle d'administration, champs système des DTOs, booléens
-	 *              soft-delete/soft-erase, réglages des filtres, dossier de surcharge des gabarits) ; toutes les clés sont
+	 *              soft-delete/soft-erase, réglages des filtres, documentation OpenApi de --with-openapi, bloc Copyright,
+	 *              dossier de surcharge des gabarits) ; toutes les clés sont
 	 *              optionnelles et reproduisent par défaut les conventions d'une application Symfony standard (App\ dans
 	 *              src/).
 	 *              loadExtension() transforme cette configuration en service GeneratorConfig puis importe
@@ -113,6 +114,40 @@
 			     ->scalarNode('realm_parameter')->defaultValue('System\\Filter\\RealmParameter')->cannotBeEmpty()->info('Paramètre « realm » obligatoire utilisé pour une relation ToOne realm, relatif à root_namespace (à créer dans le projet).')->end()
 			     ->end()
 			     ->end()
+			     ->arrayNode('openapi')
+			     ->info('Documentation OpenAPI produite par --with-openapi.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('namespace')->defaultValue('OpenApi')->cannotBeEmpty()->info('Espace de noms des classes <Entité>OpenApi et du décorateur OpenApiFactory, relatif à root_namespace (ex. OpenApi → App\OpenApi).')->end()
+			     ->scalarNode('shared_class')->defaultValue('System\\ApiDoc')->cannotBeEmpty()->info('Classe des textes partagés (erreurs, phrases communes, champs des traits), relative à root_namespace ou absolue ; créée si elle manque.')->end()
+			     ->scalarNode('iri_prefix')->defaultValue('/api')->cannotBeEmpty()->info('Préfixe des IRI d\'exemple, tel que vu par les clients (ex. /profile/api derrière la passerelle).')->end()
+			     ->arrayNode('guard_test')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('namespace')->defaultValue('App\\Tests\\Architecture')->cannotBeEmpty()->info('Espace de noms absolu du test garde-fou OpenApiDocumentationTest.')->end()
+			     ->scalarNode('directory')->defaultValue('tests/Architecture')->cannotBeEmpty()->info('Dossier du test garde-fou, relatif au projet.')->end()
+			     ->end()
+			     ->end()
+			     ->arrayNode('roles')
+			     ->info('Rôles par opération : security et phrase « Rôle requis » de la description.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->booleanNode('enabled')->defaultTrue()->info('false : ni security ni phrase de rôle.')->end()
+			     ->scalarNode('admin')->defaultValue('ROLE_SOCIOLINK_ADMIN')->info('Rôle qui ouvre toutes les opérations (null : aucun).')->end()
+			     ->scalarNode('read')->defaultValue('ROLE_{ENTITY}_READ')->cannotBeEmpty()->info('Rôle de lecture (Get, GetCollection, Query, QueryCollection) ; {ENTITY} = nom court en MAJUSCULES_SOULIGNÉES.')->end()
+			     ->scalarNode('write')->defaultValue('ROLE_{ENTITY}_WRITE')->cannotBeEmpty()->info('Rôle d\'écriture (Post, Patch, toggle, upload).')->end()
+			     ->end()
+			     ->end()
+			     ->end()
+			     ->end()
+			     ->arrayNode('copyright')
+			     ->info('Bloc Copyright en tête de chaque fichier généré ; sans titulaire, aucun bloc n\'est écrit.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('holder')->defaultNull()->info('Titulaire (ex. SocioLINK SAS) ; --copyright-holder le remplace le temps d\'une exécution.')->end()
+			     ->scalarNode('author')->defaultNull()->info('Auteur (ex. Prénom NOM <adresse>) ; sans valeur, la ligne Author est omise.')->end()
+			     ->end()
+			     ->end()
 			     ->scalarNode('templates_directory')->defaultNull()->info('Dossier de gabarits Twig prioritaires (surcharge), relatif au projet ou absolu.')->end()
 			     ->end();
 		}
@@ -131,6 +166,12 @@
 		 *         excluded_fields: list<string>, sort_on_to_one_relations: bool, namespace: string,
 		 *         catalogue_interface: string, status_parameter: string, realm_parameter: string
 		 *     },
+		 *     openapi: array{
+		 *         namespace: string, shared_class: string, iri_prefix: string,
+		 *         guard_test: array{namespace: string, directory: string},
+		 *         roles: array{enabled: bool, admin: string|null, read: string, write: string}
+		 *     },
+		 *     copyright: array{holder: string|null, author: string|null},
 		 *     templates_directory: string|null
 		 * } $config
 		 */
@@ -158,6 +199,17 @@
 				                 '$filterInterface'      => $config['filters']['catalogue_interface'],
 				                 '$statusParameter'      => $config['filters']['status_parameter'],
 				                 '$realmParameter'       => $config['filters']['realm_parameter'],
+				                 '$openapiNamespace'     => $config['openapi']['namespace'],
+				                 '$openapiSharedClass'   => $config['openapi']['shared_class'],
+				                 '$openapiIriPrefix'     => $config['openapi']['iri_prefix'],
+				                 '$guardTestNamespace'   => $config['openapi']['guard_test']['namespace'],
+				                 '$guardTestDirectory'   => $config['openapi']['guard_test']['directory'],
+				                 '$rolesEnabled'         => $config['openapi']['roles']['enabled'],
+				                 '$rolesAdmin'           => $config['openapi']['roles']['admin'],
+				                 '$rolesRead'            => $config['openapi']['roles']['read'],
+				                 '$rolesWrite'           => $config['openapi']['roles']['write'],
+				                 '$copyrightHolder'      => $config['copyright']['holder'],
+				                 '$copyrightAuthor'      => $config['copyright']['author'],
 			                 ]);
 
 			$container->import('../config/services.php');
