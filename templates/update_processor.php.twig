@@ -22,7 +22,11 @@ final readonly class {{ entity_name }}UpdateProcessor implements ProcessorInterf
         #[Autowire(service: 'api_platform.doctrine.orm.state.persist_processor')]
         private ProcessorInterface $persistProcessor,
         private EntityManagerInterface $em,
+{% if hydrator %}
+        private {{ hydrator }} $hydrator,
+{% else %}
         private ValidatorInterface $validator,
+{% endif %}
     ) {}
 
     /**
@@ -59,6 +63,10 @@ final readonly class {{ entity_name }}UpdateProcessor implements ProcessorInterf
             throw new NotFoundHttpException(sprintf('{{ entity_name }} "%s" introuvable.', (string) $id));
         }
 
+{% if hydrator %}
+        /* Modification partielle : un champ absent ne change rien, un champ envoyé à null est vidé ({{ hydrator }}). */
+        $entity = $this->hydrator->update($data, $entity, $context);
+{% else %}
         foreach (new ReflectionObject($data)->getProperties() as $property) {
             $value = $property->getValue($data);
 
@@ -78,6 +86,7 @@ final readonly class {{ entity_name }}UpdateProcessor implements ProcessorInterf
         if (count($errors) > 0) {
             throw new ApiValidationException($errors);
         }
+{% endif %}
 
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }

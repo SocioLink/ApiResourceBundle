@@ -91,6 +91,66 @@
 		}
 
 		/**
+		 * write_path.hydrator : création et modification passent par l'hydrateur, sans réflexion ni validation dans le processeur.
+		 */
+		public function testCreateAndUpdateProcessorsDelegateToHydrator(): void {
+			$builder = $this->builder(new GeneratorConfig('/tmp/project', hydrator: 'App\State\Support\DtoHydrator'));
+			$create  = $builder->buildCreateProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book');
+			$update  = $builder->buildUpdateProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book');
+
+			self::assertStringContainsString('private DtoHydrator $hydrator,', $create);
+			self::assertStringContainsString('$entity = $this->hydrator->create($data, new Book(), $context);', $create);
+			self::assertStringContainsString('$entity = $this->hydrator->update($data, $entity, $context);', $update);
+			foreach ([$create, $update] as $code) {
+				self::assertStringContainsString('use App\State\Support\DtoHydrator;', $code);
+				self::assertStringNotContainsString('ReflectionObject', $code);
+				self::assertStringNotContainsString('ValidatorInterface', $code);
+				self::assertValidPhp($code);
+			}
+		}
+
+		/**
+		 * Sans write_path.hydrator : la recopie par réflexion est générée comme avant.
+		 */
+		public function testCreateProcessorWithoutHydratorKeepsReflection(): void {
+			$code = $this->builder(new GeneratorConfig('/tmp/project'))->buildCreateProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book');
+
+			self::assertStringContainsString('new ReflectionObject($data)', $code);
+			self::assertStringNotContainsString('hydrator', $code);
+			self::assertValidPhp($code);
+		}
+
+		/**
+		 * write_path.exclusive_flags : le manager est appelé après une bascule, seulement pour une entité qui porte le booléen exclusif.
+		 */
+		public function testToggleProcessorEnforcesExclusiveFlag(): void {
+			$config = new GeneratorConfig('/tmp/project', exclusiveFlagManager: 'App\Service\Support\ExclusiveFlagManager', exclusiveFlagMode: 'App\State\Support\HydrationMode::UPDATE');
+			$with   = $this->builder($config)->buildToggleProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book', self::BOOLEANS);
+			$without = $this->builder($config)->buildToggleProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book', ['itDeleted' => true]);
+
+			self::assertStringContainsString('use App\Service\Support\ExclusiveFlagManager;', $with);
+			self::assertStringContainsString('use App\State\Support\HydrationMode;', $with);
+			self::assertStringContainsString('private ExclusiveFlagManager $exclusiveFlags,', $with);
+			self::assertStringContainsString('$this->exclusiveFlags->enforce($entity, HydrationMode::UPDATE);', $with);
+			self::assertStringNotContainsString('exclusiveFlags', $without);
+			self::assertValidPhp($with);
+			self::assertValidPhp($without);
+		}
+
+		/**
+		 * write_path.file_reader : la lecture du fichier est déléguée, sans Request ni UploadedFile dans le processeur.
+		 */
+		public function testUploadProcessorDelegatesToFileReader(): void {
+			$code = $this->builder(new GeneratorConfig('/tmp/project', fileReader: 'App\State\Support\UploadedFileReader'))
+			             ->buildUploadProcessor('App\Entity\Book', 'Book', 'App\State\Book', 'App\DTO\Book', ['propSuffix' => 'Cover', 'fieldName' => 'coverFile', 'uriSegment' => 'cover', 'assertFileRaw' => ''], true);
+
+			self::assertStringContainsString('$file = UploadedFileReader::require($context, \'coverFile\');', $code);
+			self::assertStringNotContainsString('use Symfony\Component\HttpFoundation\Request;', $code);
+			self::assertStringNotContainsString('$request', $code);
+			self::assertValidPhp($code);
+		}
+
+		/**
 		 * Construit le générateur de processeurs avec les gabarits du bundle.
 		 */
 		private function builder(GeneratorConfig $config): ProcessorBuilder {

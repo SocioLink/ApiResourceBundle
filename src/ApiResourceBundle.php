@@ -148,6 +148,23 @@
 			     ->scalarNode('author_method')->defaultValue('author')->cannotBeEmpty()->info('Méthode du service author_provider qui renvoie l\'auteur courant.')->end()
 			     ->end()
 			     ->end()
+			     ->arrayNode('write_path')
+			     ->info('Chemin d\'écriture commun de l\'application, appelé par les processeurs générés ; sans valeur, les processeurs recopient eux-mêmes le DTO.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('hydrator')->defaultNull()->info('Service (FQCN) de recopie DTO → entité : create($dto, $entity, $context) et update($dto, $entity, $context) ; il valide et applique les règles du serveur.')->end()
+			     ->scalarNode('file_reader')->defaultNull()->info('Classe (FQCN) qui lit le fichier envoyé : require($context, $champ) statique, UploadedFile ou refus.')->end()
+			     ->arrayNode('exclusive_flags')
+			     ->info('Indicateur exclusif (un seul élément vrai par périmètre) maintenu après une bascule.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('manager')->defaultNull()->info('Service (FQCN) : enforce($entity, <mode>) ; sans manager, rien n\'est appelé.')->end()
+			     ->scalarNode('mode')->defaultNull()->info('Second argument d\'enforce(), constante ou cas d\'énumération (ex. App\State\Support\HydrationMode::UPDATE).')->end()
+			     ->scalarNode('field')->defaultValue('itDefault')->cannotBeEmpty()->info('Booléen exclusif : seules les entités qui le portent appellent le manager.')->end()
+			     ->end()
+			     ->end()
+			     ->end()
+			     ->end()
 			     ->arrayNode('copyright')
 			     ->info('Bloc Copyright en tête de chaque fichier généré ; sans titulaire, aucun bloc n\'est écrit.')
 			     ->addDefaultsIfNotSet()
@@ -180,6 +197,7 @@
 		 *         roles: array{enabled: bool, admin: string|null, read: string, write: string}
 		 *     },
 		 *     soft_delete: array{author_provider: string|null, author_method: string},
+		 *     write_path: array{hydrator: string|null, file_reader: string|null, exclusive_flags: array{manager: string|null, mode: string|null, field: string}},
 		 *     copyright: array{holder: string|null, author: string|null},
 		 *     templates_directory: string|null
 		 * } $config
@@ -221,6 +239,11 @@
 				                 '$copyrightAuthor'      => $config['copyright']['author'],
 				                 '$authorProvider'       => $config['soft_delete']['author_provider'],
 				                 '$authorMethod'         => $config['soft_delete']['author_method'],
+				                 '$hydrator'             => $config['write_path']['hydrator'],
+				                 '$fileReader'           => $config['write_path']['file_reader'],
+				                 '$exclusiveFlagManager' => $config['write_path']['exclusive_flags']['manager'],
+				                 '$exclusiveFlagMode'    => $config['write_path']['exclusive_flags']['mode'],
+				                 '$exclusiveFlagField'   => $config['write_path']['exclusive_flags']['field'],
 			                 ]);
 
 			$container->import('../config/services.php');

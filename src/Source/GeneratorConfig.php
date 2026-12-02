@@ -156,6 +156,21 @@
 		/** Méthode du service $authorProvider qui renvoie l'auteur courant. */
 		public string $authorMethod;
 
+		/** Service de recopie DTO → entité appelé par les processeurs de création et de modification, ou null : recopie générée. */
+		public string|null $hydrator;
+
+		/** Classe qui lit le fichier envoyé (require($context, $champ) statique), ou null : lecture générée. */
+		public string|null $fileReader;
+
+		/** Service qui maintient l'indicateur exclusif après une bascule (enforce($entity, $mode)), ou null. */
+		public string|null $exclusiveFlagManager;
+
+		/** Second argument d'enforce() (« Classe::CAS »), ou null. */
+		public string|null $exclusiveFlagMode;
+
+		/** Booléen exclusif qui déclenche l'appel du manager. */
+		public string $exclusiveFlagField;
+
 		/** Dossier absolu du projet, séparateurs normalisés en « / », sans « / » final. */
 		public string $projectDir;
 
@@ -182,6 +197,7 @@
 		 * Paramètres $roles*              : rôles par opération (activation, rôle administrateur, modèles lecture/écriture).
 		 * Paramètres $copyright*          : titulaire et auteur du bloc Copyright des fichiers générés.
 		 * Paramètres $author*             : service et méthode qui donnent l'auteur de la corbeille et de l'effacement.
+		 * Paramètres $hydrator, $fileReader, $exclusiveFlag* : chemin d'écriture commun de l'application (write_path).
 		 */
 		/**
 		 * @param list<string>          $systemFields
@@ -224,6 +240,11 @@
 			string|null        $copyrightAuthor = null,
 			string|null        $authorProvider = null,
 			string             $authorMethod = 'author',
+			string|null        $hydrator = null,
+			string|null        $fileReader = null,
+			string|null        $exclusiveFlagManager = null,
+			string|null        $exclusiveFlagMode = null,
+			string             $exclusiveFlagField = 'itDefault',
 		) {
 			$this->projectDir      = rtrim(str_replace('\\', '/', $projectDir), '/');
 			$this->rootNamespace   = trim($rootNamespace, '\\');
@@ -252,6 +273,24 @@
 			$this->copyrightAuthor    = $copyrightAuthor !== null && trim($copyrightAuthor) !== '' ? trim($copyrightAuthor) : null;
 			$this->authorProvider     = $authorProvider !== null && trim($authorProvider, ' \\') !== '' ? trim($authorProvider, ' \\') : null;
 			$this->authorMethod       = $authorMethod;
+			$this->hydrator             = self::fqcnOrNull($hydrator);
+			$this->fileReader           = self::fqcnOrNull($fileReader);
+			$this->exclusiveFlagManager = self::fqcnOrNull($exclusiveFlagManager);
+			$this->exclusiveFlagMode    = self::fqcnOrNull($exclusiveFlagMode);
+			$this->exclusiveFlagField   = $exclusiveFlagField;
 			$this->customTypes     = array_map(static fn(string $class): string => ltrim($class, '\\'), $customTypes + self::DEFAULT_CUSTOM_TYPES);
+		}
+
+		/**
+		 * Normalise un nom de classe facultatif : sans espaces ni « \ » de tête ; chaîne vide → null.
+		 *
+		 * @param string|null $value Valeur de configuration
+		 *
+		 * @return string|null Nom de classe, ou null
+		 */
+		private static function fqcnOrNull(string|null $value): string|null {
+			$value = $value === null ? '' : trim($value, " \\");
+
+			return $value === '' ? null : $value;
 		}
 	}

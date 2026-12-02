@@ -469,6 +469,13 @@ sociolink_api_resource:
     soft_delete           :                          # auteur de la corbeille et de l'effacement (voir « Corbeille »)
         author_provider: null                        # service de l'auteur courant, ex. App\Security\AuthorProvider ; null : Security
         author_method  : author                      # méthode du service qui renvoie l'auteur
+    write_path            :                          # chemin d'écriture commun de l'application (voir « Chemin d'écriture »)
+        hydrator       : null                        # create()/update() du DTO vers l'entité, ex. App\State\Support\DtoHydrator
+        file_reader    : null                        # require($context, $champ) statique, ex. App\State\Support\UploadedFileReader
+        exclusive_flags:
+            manager: null                            # enforce($entity, <mode>) après une bascule
+            mode   : null                            # ex. App\State\Support\HydrationMode::UPDATE
+            field  : itDefault                       # booléen exclusif qui déclenche l'appel
     copyright             :                          # bloc Copyright des fichiers générés (voir « Bloc Copyright »)
         holder: null                                 # ex. SocioLINK SAS ; sans titulaire, aucun bloc
         author: null                                 # ex. Prénom NOM <adresse> ; sans auteur, ligne Author omise
@@ -487,6 +494,16 @@ gabarits absents du dossier de surcharge restent ceux du bundle.
 - **levée d'un écrasement** (`itErased: false`) : réservée au rôle `admin_role`.
 'auteur courant vient du service `soft_delete.author_provider` (méthode `author_method`), injecté dans les processeurs : convient quand `deletedBy` et `erasedBy` sont des identifiants (UUID de profil, par exemple), et la comparaison se sur leur forme texte. Sans service, l'auteur est l'utilisateur de Security, comparé par `getUserIdentifier()` :
 `deletedBy` est alors une entité utilisateur.
+
+### Chemin d'écriture (write_path)
+ réglage, les processeurs générés recopient eux-mêmes le DTO dans l'entité (réflexion et setters), valident et lisent fichier envoyé dans la requête. Une application qui a son propre chemin d'écriture le déclare, et les processeurs l'appellent :
+
+- `hydrator` : la création appelle `create($dto, new Entité(), $context)`, la modification `update($dto, $entité, $context)` ;
+  le service recopie, applique les règles du serveur et valide (en modification partielle, il distingue un champ absent
+  d'un champ envoyé à `null`) ;
+- `file_reader` : l'envoi de fichier appelle `Classe::require($context, 'champ')`, qui renvoie le fichier ou refuse la requête ;
+- `exclusive_flags` : après une bascule, une entité qui porte `field` (`itDefault` par défaut) appelle
+  `manager->enforce($entité, mode)`, qui garde un seul élément principal par périmètre.
 
 ### Types Doctrine personnalisés
 

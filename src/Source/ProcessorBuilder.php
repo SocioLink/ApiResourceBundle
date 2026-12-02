@@ -70,6 +70,23 @@
 		 * Processor POST : instancie l'entité depuis le CreateDto puis la persiste.
 		 */
 		public function buildCreateProcessor(string $entityClass, string $entityName, string $stateNs, string $dtoNs): string {
+			/* Avec write_path.hydrator : l'hydrateur de l'application recopie, applique les règles du serveur et valide. */
+			if ($this->config->hydrator !== null) {
+				return $this->twig->render('create_processor.php.twig', [
+					'namespace'   => $stateNs,
+					'uses_block'  => $this->usesBlock([
+						'ApiPlatform\Metadata\Operation',
+						'ApiPlatform\State\ProcessorInterface',
+						'Symfony\Component\DependencyInjection\Attribute\Autowire',
+						$this->config->hydrator,
+						$entityClass,
+						"{$dtoNs}\\{$entityName}CreateDto",
+					]),
+					'entity_name' => $entityName,
+					'hydrator'    => self::shortName($this->config->hydrator),
+				]);
+			}
+
 			return $this->twig->render('create_processor.php.twig', [
 				'namespace'   => $stateNs,
 				'uses_block'  => $this->usesBlock(
@@ -85,6 +102,7 @@
 					]
 				),
 				'entity_name' => $entityName,
+				'hydrator'    => null,
 			]);
 		}
 
@@ -92,10 +110,19 @@
 		 * Processor PATCH : applique les valeurs non nulles de l'UpdateDto à l'entité existante.
 		 */
 		public function buildUpdateProcessor(string $entityClass, string $entityName, string $stateNs, string $dtoNs): string {
+			$uses = [...self::ENTITY_LOADING_USES, $entityClass, "{$dtoNs}\\{$entityName}UpdateDto"];
+
+			/* Avec write_path.hydrator : ni recopie par réflexion ni validation dans le processeur (l'hydrateur s'en charge). */
+			if ($this->config->hydrator !== null) {
+				$uses   = array_values(array_diff($uses, ['ReflectionObject', 'Symfony\Component\Validator\Validator\ValidatorInterface', 'ApiPlatform\Validator\Exception\ValidationException as ApiValidationException']));
+				$uses[] = $this->config->hydrator;
+			}
+
 			return $this->twig->render('update_processor.php.twig', [
 				'namespace'   => $stateNs,
-				'uses_block'  => $this->usesBlock([...self::ENTITY_LOADING_USES, $entityClass, "{$dtoNs}\\{$entityName}UpdateDto"]),
+				'uses_block'  => $this->usesBlock($uses),
 				'entity_name' => $entityName,
+				'hydrator'    => $this->config->hydrator === null ? null : self::shortName($this->config->hydrator),
 			]);
 		}
 
@@ -115,6 +142,13 @@
 				$uses = [...$uses, ...$this->securityUses()];
 			}
 
+			/* Indicateur exclusif (write_path.exclusive_flags) : le manager est appelé si l'entité porte le booléen exclusif. */
+			$exclusive = $this->config->exclusiveFlagManager !== null && $this->config->exclusiveFlagMode !== null && isset($booleanFields[$this->config->exclusiveFlagField]);
+			if ($exclusive) {
+				$uses[] = $this->config->exclusiveFlagManager;
+				$uses[] = explode('::', $this->config->exclusiveFlagMode)[0];
+			}
+
 			return $this->twig->render('toggle_processor.php.twig', [
 				'namespace'      => $stateNs,
 				'uses_block'     => $this->usesBlock($uses),
@@ -126,6 +160,8 @@
 				'needs_security' => $needsSecurity,
 				'admin_role'     => $this->config->adminRole,
 				...$this->authorVariables(),
+				'exclusive_manager' => $exclusive ? self::shortName($this->config->exclusiveFlagManager) : null,
+				'exclusive_mode'    => $exclusive ? self::shortName($this->config->exclusiveFlagMode) : null,
 			]);
 		}
 
@@ -180,6 +216,12 @@
 				$uses[] = 'DateTimeImmutable';
 			}
 
+			/* Avec write_path.file_reader : la lecture du fichier (requête, champ, type) est déléguée à l'application. */
+			if ($this->config->fileReader !== null) {
+				$uses   = array_values(array_diff($uses, ['Symfony\Component\HttpFoundation\File\UploadedFile', 'Symfony\Component\HttpFoundation\Request']));
+				$uses[] = $this->config->fileReader;
+			}
+
 			return $this->twig->render('upload_processor.php.twig', [
 				'namespace'      => $stateNs,
 				'uses_block'     => $this->usesBlock($uses),
@@ -191,6 +233,7 @@
 				'uri_segment'    => $uploadField['uriSegment'],
 				'has_updated_at' => $hasUpdatedAt,
 				'prop_suffix'    => $uploadField['propSuffix'],
+				'file_reader'    => $this->config->fileReader === null ? null : self::shortName($this->config->fileReader),
 			]);
 		}
 
@@ -228,5 +271,16 @@
 				'author_provider' => $provider === null ? null : substr($provider, (int)strrpos('\\' . $provider, '\\')),
 				'author_method'   => $this->config->authorMethod,
 			];
+		}
+
+		/**
+		 * Nom court d'une classe (ou « Classe::CAS » d'une constante), pour le code généré qui l'importe.
+		 *
+		 * @param string $name Nom qualifié, éventuellement suivi de « ::CAS »
+		 *
+		 * @return string Nom court
+		 */
+		private static function shortName(string $name): string {
+			return substr($name, (int)strrpos('\\' . $name, '\\'));
 		}
 	}

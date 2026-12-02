@@ -21,7 +21,11 @@ final readonly class {{ entity_name }}CreateProcessor implements ProcessorInterf
     public function __construct(
         #[Autowire(service: 'api_platform.doctrine.orm.state.persist_processor')]
         private ProcessorInterface $persistProcessor,
+{% if hydrator %}
+        private {{ hydrator }} $hydrator,
+{% else %}
         private ValidatorInterface $validator,
+{% endif %}
     ) {}
 
     /**
@@ -41,6 +45,14 @@ final readonly class {{ entity_name }}CreateProcessor implements ProcessorInterf
             throw new \InvalidArgumentException(sprintf('Données invalides : %s attendu, %s reçu.', {{ entity_name }}CreateDto::class, get_debug_type($data)));
         }
 
+{% if hydrator %}
+        /* Recopie, règles du serveur et validation : chemin d'écriture commun de l'application ({{ hydrator }}). */
+        $entity = $this->hydrator->create($data, new {{ entity_name }}(), $context);
+
+        return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
+    }
+}
+{% else %}
         $entity = new {{ entity_name }}();
 
         foreach (new ReflectionObject($data)->getProperties() as $property) {
@@ -64,3 +76,4 @@ final readonly class {{ entity_name }}CreateProcessor implements ProcessorInterf
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }
 }
+{% endif %}

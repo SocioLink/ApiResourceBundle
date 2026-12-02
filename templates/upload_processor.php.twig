@@ -41,6 +41,10 @@ final readonly class {{ entity_name }}Upload{{ prop_suffix }}Processor implement
             throw new BadRequestHttpException('{{ entity_name }} introuvable.');
         }
 
+{% if file_reader %}
+        /* Fichier lu dans la requête multipart par {{ file_reader }} : refusé s'il manque. */
+        $file = {{ file_reader }}::require($context, '{{ field_name }}');
+{% else %}
         $request = $context['request'] ?? null;
 
         if (!$request instanceof Request) {
@@ -52,6 +56,7 @@ final readonly class {{ entity_name }}Upload{{ prop_suffix }}Processor implement
         if (!$file instanceof UploadedFile) {
             throw new BadRequestHttpException('Fichier « {{ field_name }} » manquant.');
         }
+{% endif %}
 
         /* Les contraintes #[Assert\File] portées par le DTO sont vérifiées avant toute modification de l'entité. */
         $dto = new {{ dto_class }}();

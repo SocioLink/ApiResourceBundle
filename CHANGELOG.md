@@ -8,6 +8,18 @@ Les ruptures de compatibilité sont signalées par **⚠ Rupture**.
 
 ## [Non publié]
 
+## [2.5.0] — 2026-12-02
+ mineure : tout est sur configuration (`write_path`) ; sans elle, la génération est celle de la 2.4.0.
+
+### Ajouté
+
+- Section `write_path` : chemin d'écriture commun de l'application, appelé par les processeurs générés.
+  - `hydrator` : les processeurs de création et de modification délèguent la recopie, les règles du serveur et la validation
+    (`create()` / `update()`) ; ni réflexion ni `ValidatorInterface` dans le processeur.
+  - `file_reader` : les processeurs d'envoi de fichier lisent le fichier par `Classe::require($context, 'champ')`.
+  - `exclusive_flags` (`manager`, `mode`, `field`) : après une bascule, `enforce($entité, mode)` pour une entité qui porte
+    le booléen exclusif (`itDefault` par défaut).
+
 ## [2.4.0] — 2026-12-02
  mineure : la nouvelle option est facultative ; sans elle, l'auteur reste l'utilisateur de Security.
 

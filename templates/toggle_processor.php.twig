@@ -30,6 +30,9 @@ final readonly class {{ entity_name }}ToggleProcessor implements ProcessorInterf
         private {{ author_provider }} $authors,
 {% endif %}
 {% endif %}
+{% if exclusive_manager %}
+        private {{ exclusive_manager }} $exclusiveFlags,
+{% endif %}
     ) {}
 
     /**
@@ -92,6 +95,11 @@ final readonly class {{ entity_name }}ToggleProcessor implements ProcessorInterf
         if (count($errors) > 0) {
             throw new ApiValidationException($errors);
         }
+{% if exclusive_manager %}
+
+        /* Indicateur exclusif : un seul élément principal par périmètre, relève par le plus ancien actif ({{ exclusive_manager }}). */
+        $this->exclusiveFlags->enforce($entity, {{ exclusive_mode }});
+{% endif %}
 
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }

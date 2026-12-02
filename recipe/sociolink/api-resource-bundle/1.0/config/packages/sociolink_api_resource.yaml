@@ -43,6 +43,13 @@ when@dev: &sociolink_api_resource
         # soft_delete:                         # auteur de la corbeille et de l'effacement (processeurs de bascule)
         #     author_provider: null            # service FQCN de l'auteur courant (ex. App\Security\AuthorProvider) ; null : Security
         #     author_method: author            # méthode du service qui renvoie l'auteur
+        # write_path:                          # chemin d'écriture commun de l'application, appelé par les processeurs
+        #     hydrator: null                   # create()/update() du DTO vers l'entité (ex. App\State\Support\DtoHydrator)
+        #     file_reader: null                # require($context, $champ) statique (ex. App\State\Support\UploadedFileReader)
+        #     exclusive_flags:
+        #         manager: null                # enforce($entity, <mode>) après une bascule (ex. App\Service\Support\ExclusiveFlagManager)
+        #         mode: null                   # ex. App\State\Support\HydrationMode::UPDATE
+        #         field: itDefault             # booléen exclusif qui déclenche l'appel
         # copyright:                           # bloc Copyright des fichiers générés ; sans titulaire, aucun bloc
         #     holder: null                     # ex. SocioLINK SAS ; --copyright-holder le remplace pour une exécution
         #     author: null                     # ex. Prénom NOM <adresse>
