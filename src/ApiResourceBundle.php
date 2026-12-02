@@ -140,6 +140,14 @@
 			     ->end()
 			     ->end()
 			     ->end()
+			     ->arrayNode('soft_delete')
+			     ->info('Auteur de la corbeille et de l\'effacement (itDeleted, itErased) dans les processeurs de bascule générés.')
+			     ->addDefaultsIfNotSet()
+			     ->children()
+			     ->scalarNode('author_provider')->defaultNull()->info('Service (FQCN) qui donne l\'auteur courant, enregistré dans deletedBy et erasedBy (ex. App\Security\AuthorProvider) ; sans valeur : l\'utilisateur de Security, comparé par getUserIdentifier().')->end()
+			     ->scalarNode('author_method')->defaultValue('author')->cannotBeEmpty()->info('Méthode du service author_provider qui renvoie l\'auteur courant.')->end()
+			     ->end()
+			     ->end()
 			     ->arrayNode('copyright')
 			     ->info('Bloc Copyright en tête de chaque fichier généré ; sans titulaire, aucun bloc n\'est écrit.')
 			     ->addDefaultsIfNotSet()
@@ -171,6 +179,7 @@
 		 *         guard_test: array{namespace: string, directory: string},
 		 *         roles: array{enabled: bool, admin: string|null, read: string, write: string}
 		 *     },
+		 *     soft_delete: array{author_provider: string|null, author_method: string},
 		 *     copyright: array{holder: string|null, author: string|null},
 		 *     templates_directory: string|null
 		 * } $config
@@ -210,6 +219,8 @@
 				                 '$rolesWrite'           => $config['openapi']['roles']['write'],
 				                 '$copyrightHolder'      => $config['copyright']['holder'],
 				                 '$copyrightAuthor'      => $config['copyright']['author'],
+				                 '$authorProvider'       => $config['soft_delete']['author_provider'],
+				                 '$authorMethod'         => $config['soft_delete']['author_method'],
 			                 ]);
 
 			$container->import('../config/services.php');

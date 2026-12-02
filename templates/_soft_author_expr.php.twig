@@ -1,0 +1,1 @@
+{% if author_provider %}$this->authors->{{ author_method }}(){% else %}$this->security->getUser(){% endif %}

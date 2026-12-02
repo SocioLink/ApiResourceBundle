@@ -22,6 +22,9 @@ final readonly class {{ entity_name }}{{ pascal_name }}Processor implements Proc
         private ValidatorInterface $validator,
 {% if needs_security %}
         private AppSecurity $security,
+{% if author_provider %}
+        private {{ author_provider }} $authors,
+{% endif %}
 {% endif %}
     ) {}
 
@@ -84,4 +87,5 @@ final readonly class {{ entity_name }}{{ pascal_name }}Processor implements Proc
 
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }
+{% if field_name == 'itDeleted' or field_name == 'itErased' %}{% include '_soft_author_check.php.twig' %}{% endif %}
 }

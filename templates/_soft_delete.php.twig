@@ -1,27 +1,23 @@
         /*
          * Soft-delete (itDeleted) :
-         *  - true  = suppression logique — enregistre deletedBy ;
-         *  - false = restauration — réservée à l'auteur de la suppression, impossible si la ressource est écrasée.
+         *  - true  = suppression logique (corbeille) — enregistre deletedBy ;
+         *  - false = restauration — réservée à l'auteur de la suppression ou au rôle {{ admin_role|raw }}, impossible si la
+         *            ressource est écrasée.
          */
         if ($data->itDeleted !== null) {
             if ($data->itDeleted === false && $entity->isItErased()) {
                 throw new AppUnprocessableException('Impossible de restaurer une ressource qui a été écrasée.');
             }
 
-            if ($data->itDeleted === false && $entity->isItDeleted() === true) {
-                $currentUser = $this->security->getUser();
-                $deletedBy   = $entity->getDeletedBy();
-
-                if ($currentUser === null || $deletedBy === null || $currentUser->getUserIdentifier() !== $deletedBy->getUserIdentifier()) {
-                    throw new AppAccessDeniedException("Seul l'utilisateur ayant supprimé cette ressource peut la restaurer.");
-                }
+            if ($data->itDeleted === false && $entity->isItDeleted() === true && !$this->isDeleterOrAdmin($entity)) {
+                throw new AppAccessDeniedException("Seul l'auteur de la suppression ou un administrateur peut restaurer cette ressource.");
             }
 
             $oldValue = $entity->isItDeleted();
             $entity->setItDeleted($data->itDeleted);
 
             if ($data->itDeleted === true && $oldValue === false) {
-                $entity->setDeletedBy($this->security->getUser());
+                $entity->setDeletedBy({% include '_soft_author_expr.php.twig' %});
             }
 
             if ($data->itDeleted === false) {

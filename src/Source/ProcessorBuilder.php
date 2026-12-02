@@ -112,7 +112,7 @@
 			$uses = [...self::ENTITY_LOADING_USES, $entityClass, "{$dtoNs}\\{$entityName}ToggleDto"];
 
 			if ($needsSecurity) {
-				$uses = [...$uses, ...self::SECURITY_USES];
+				$uses = [...$uses, ...$this->securityUses()];
 			}
 
 			return $this->twig->render('toggle_processor.php.twig', [
@@ -125,6 +125,7 @@
 				'exclude_list'   => implode(', ', array_map(static fn(string $f): string => var_export($f, true), $this->config->booleanSpecialFields)),
 				'needs_security' => $needsSecurity,
 				'admin_role'     => $this->config->adminRole,
+				...$this->authorVariables(),
 			]);
 		}
 
@@ -138,7 +139,7 @@
 			$uses = [...self::ENTITY_LOADING_USES, $entityClass, "{$dtoNs}\\{$dtoClass}"];
 
 			if ($needsSecurity) {
-				$uses = [...$uses, ...self::SECURITY_USES];
+				$uses = [...$uses, ...$this->securityUses()];
 			}
 
 			return $this->twig->render('single_boolean_processor.php.twig', [
@@ -150,6 +151,7 @@
 				'pascal_name'    => $pascalName,
 				'needs_security' => $needsSecurity,
 				'admin_role'     => $this->config->adminRole,
+				...$this->authorVariables(),
 			]);
 		}
 
@@ -202,5 +204,29 @@
 			sort($imports);
 
 			return implode("\n", array_map(static fn(string $import): string => "use {$import};", $imports));
+		}
+
+		/**
+		 * Imports de la logique de corbeille et d'effacement : Security (rôle administrateur), exceptions, et le service qui donne
+		 * l'auteur courant quand soft_delete.author_provider est configuré.
+		 *
+		 * @return list<string>
+		 */
+		private function securityUses(): array {
+			return $this->config->authorProvider === null ? self::SECURITY_USES : [...self::SECURITY_USES, $this->config->authorProvider];
+		}
+
+		/**
+		 * Variables des gabarits de corbeille : nom court du service d'auteur (ou null) et méthode à appeler.
+		 *
+		 * @return array{author_provider: string|null, author_method: string}
+		 */
+		private function authorVariables(): array {
+			$provider = $this->config->authorProvider;
+
+			return [
+				'author_provider' => $provider === null ? null : substr($provider, (int)strrpos('\\' . $provider, '\\')),
+				'author_method'   => $this->config->authorMethod,
+			];
 		}
 	}

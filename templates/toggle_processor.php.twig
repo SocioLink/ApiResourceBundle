@@ -26,6 +26,9 @@ final readonly class {{ entity_name }}ToggleProcessor implements ProcessorInterf
         private ValidatorInterface $validator,
 {% if needs_security %}
         private AppSecurity $security,
+{% if author_provider %}
+        private {{ author_provider }} $authors,
+{% endif %}
 {% endif %}
     ) {}
 
@@ -92,4 +95,5 @@ final readonly class {{ entity_name }}ToggleProcessor implements ProcessorInterf
 
         return $this->persistProcessor->process($entity, $operation, $uriVariables, $context);
     }
+{% if has_it_deleted or has_it_erased %}{% include '_soft_author_check.php.twig' %}{% endif %}
 }

@@ -150,6 +150,12 @@
 		/** Auteur cité dans le bloc Copyright (ex. 'Xavier KONGOLO <xsompwe@gmail.com>'), ou null : ligne omise. */
 		public string|null $copyrightAuthor;
 
+		/** Service (FQCN) qui donne l'auteur de la corbeille et de l'effacement, ou null : l'utilisateur de Security. */
+		public string|null $authorProvider;
+
+		/** Méthode du service $authorProvider qui renvoie l'auteur courant. */
+		public string $authorMethod;
+
 		/** Dossier absolu du projet, séparateurs normalisés en « / », sans « / » final. */
 		public string $projectDir;
 
@@ -175,6 +181,7 @@
 		 * Paramètres $guardTest*          : espace de noms absolu et dossier (relatif au projet) du test garde-fou.
 		 * Paramètres $roles*              : rôles par opération (activation, rôle administrateur, modèles lecture/écriture).
 		 * Paramètres $copyright*          : titulaire et auteur du bloc Copyright des fichiers générés.
+		 * Paramètres $author*             : service et méthode qui donnent l'auteur de la corbeille et de l'effacement.
 		 */
 		/**
 		 * @param list<string>          $systemFields
@@ -215,6 +222,8 @@
 			string             $rolesWrite = 'ROLE_{ENTITY}_WRITE',
 			string|null        $copyrightHolder = null,
 			string|null        $copyrightAuthor = null,
+			string|null        $authorProvider = null,
+			string             $authorMethod = 'author',
 		) {
 			$this->projectDir      = rtrim(str_replace('\\', '/', $projectDir), '/');
 			$this->rootNamespace   = trim($rootNamespace, '\\');
@@ -241,6 +250,8 @@
 			$this->rolesWrite         = $rolesWrite;
 			$this->copyrightHolder    = $copyrightHolder !== null && trim($copyrightHolder) !== '' ? trim($copyrightHolder) : null;
 			$this->copyrightAuthor    = $copyrightAuthor !== null && trim($copyrightAuthor) !== '' ? trim($copyrightAuthor) : null;
+			$this->authorProvider     = $authorProvider !== null && trim($authorProvider, ' \\') !== '' ? trim($authorProvider, ' \\') : null;
+			$this->authorMethod       = $authorMethod;
 			$this->customTypes     = array_map(static fn(string $class): string => ltrim($class, '\\'), $customTypes + self::DEFAULT_CUSTOM_TYPES);
 		}
 	}

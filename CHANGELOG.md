@@ -8,6 +8,23 @@ Les ruptures de compatibilité sont signalées par **⚠ Rupture**.
 
 ## [Non publié]
 
+## [2.4.0] — 2026-12-02
+ mineure : la nouvelle option est facultative ; sans elle, l'auteur reste l'utilisateur de Security.
+
+### Ajouté
+
+- Option `soft_delete.author_provider` (et `soft_delete.author_method`, `author` par défaut) : service qui donne l'auteur
+  courant de la corbeille et de l'écrasement. Il est injecté dans les processeurs de bascule générés, fournit `deletedBy` et
+  `erasedBy`, et reconnaît l'auteur de la suppression par la forme texte de l'identifiant (UUID de profil). Sans lui, les
+  processeurs passaient l'utilisateur de Security à `setDeletedBy()` et appelaient `getUserIdentifier()` sur `deletedBy` :
+  erreur 500 dès que `deletedBy` est un identifiant et non une entité utilisateur.
+
+### Modifié
+
+- Restauration (`itDeleted: false`) et écrasement (`itErased: true`) : permis à l'**auteur de la suppression ou au rôle
+  `admin_role`** (auparavant à l'auteur seul). Le contrôle est une méthode privée `isDeleterOrAdmin()` du processeur généré.
+- Messages d'erreur ajustés : « Seul l'auteur de la suppression ou un administrateur peut restaurer / écraser cette ressource. »
+
 ## [2.3.0] — 2026-12-01
 
 Version mineure : tout ce qui suit est sur option (`--with-openapi`) ou sur configuration (`copyright.*`) ; sans elles, la

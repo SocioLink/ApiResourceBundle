@@ -432,7 +432,7 @@ sociolink_api_resource:
     tests                 :
         namespace: App\Tests\Functional
         directory: tests/Functional
-    admin_role            : ROLE_ADMIN               # rôle requis pour lever un soft-erase (itErased)
+    admin_role            : ROLE_ADMIN               # rôle qui restaure ou écrase toute ressource, et lève un soft-erase
     system_fields         : # champs exclus du CreateDto
         - details
         - status
@@ -466,6 +466,9 @@ sociolink_api_resource:
             admin  : ROLE_SOCIOLINK_ADMIN            # rôle qui ouvre toutes les opérations (null : aucun)
             read   : ROLE_{ENTITY}_READ              # Get, GetCollection, Query, QueryCollection
             write  : ROLE_{ENTITY}_WRITE             # Post, Patch (modification, toggle, upload)
+    soft_delete           :                          # auteur de la corbeille et de l'effacement (voir « Corbeille »)
+        author_provider: null                        # service de l'auteur courant, ex. App\Security\AuthorProvider ; null : Security
+        author_method  : author                      # méthode du service qui renvoie l'auteur
     copyright             :                          # bloc Copyright des fichiers générés (voir « Bloc Copyright »)
         holder: null                                 # ex. SocioLINK SAS ; sans titulaire, aucun bloc
         author: null                                 # ex. Prénom NOM <adresse> ; sans auteur, ligne Author omise
@@ -474,6 +477,16 @@ sociolink_api_resource:
 
 Pour surcharger un gabarit, copiez-le depuis `templates/` du bundle dans `templates_directory` : les
 gabarits absents du dossier de surcharge restent ceux du bundle.
+
+### Corbeille (itDeleted) et écrasement (itErased)
+ processeurs de bascule générés appliquent ces règles :
+
+- **mise à la corbeille** (`itDeleted: true`) : `deletedBy` reçoit l'auteur courant ;
+- **restauration** (`itDeleted: false`) et **écrasement** (`itErased: true`, après la corbeille) : réservés à l'**auteur de
+  la suppression** ou au rôle `admin_role` (`403` sinon) ; une ressource écrasée ne se restaure pas (`422`) ;
+- **levée d'un écrasement** (`itErased: false`) : réservée au rôle `admin_role`.
+'auteur courant vient du service `soft_delete.author_provider` (méthode `author_method`), injecté dans les processeurs : convient quand `deletedBy` et `erasedBy` sont des identifiants (UUID de profil, par exemple), et la comparaison se sur leur forme texte. Sans service, l'auteur est l'utilisateur de Security, comparé par `getUserIdentifier()` :
+`deletedBy` est alors une entité utilisateur.
 
 ### Types Doctrine personnalisés
 

@@ -1,0 +1,26 @@
+
+    /**
+     * Indique si l'appelant peut restaurer ou écraser la ressource : l'auteur de sa suppression, ou un administrateur
+     * ({{ admin_role|raw }}).
+     *
+     * @param {{ entity_name }} $entity Ressource mise à la corbeille
+     *
+     * @return bool Vrai pour l'auteur de la suppression ou un administrateur
+     */
+    private function isDeleterOrAdmin({{ entity_name }} $entity): bool
+    {
+        if ($this->security->isGranted({{ admin_role|json_encode|raw }})) {
+            return true;
+        }
+
+        $deletedBy = $entity->getDeletedBy();
+{% if author_provider %}
+
+        /* Auteur fourni par {{ author_provider }} (soft_delete.author_provider) : comparé par sa forme texte (UUID, identifiant). */
+        return $deletedBy !== null && (string) $this->authors->{{ author_method }}() === (string) $deletedBy;
+{% else %}
+        $currentUser = $this->security->getUser();
+
+        return $currentUser !== null && $deletedBy !== null && $currentUser->getUserIdentifier() === $deletedBy->getUserIdentifier();
+{% endif %}
+    }

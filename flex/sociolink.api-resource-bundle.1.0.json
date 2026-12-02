@@ -64,6 +64,9 @@
                         "        #         admin: ROLE_SOCIOLINK_ADMIN  # rôle qui ouvre toutes les opérations (null : aucun)",
                         "        #         read: ROLE_{ENTITY}_READ     # Get, GetCollection, Query, QueryCollection",
                         "        #         write: ROLE_{ENTITY}_WRITE   # Post, Patch, toggle, upload",
+                        "        # soft_delete:                         # auteur de la corbeille et de l'effacement (processeurs de bascule)",
+                        "        #     author_provider: null            # service FQCN de l'auteur courant (ex. App\\Security\\AuthorProvider) ; null : Security",
+                        "        #     author_method: author            # méthode du service qui renvoie l'auteur",
                         "        # copyright:                           # bloc Copyright des fichiers générés ; sans titulaire, aucun bloc",
                         "        #     holder: null                     # ex. SocioLINK SAS ; --copyright-holder le remplace pour une exécution",
                         "        #     author: null                     # ex. Prénom NOM <adresse>",
@@ -75,7 +78,7 @@
                     "executable": false
                 }
             },
-            "ref": "5fc868d9370ba97a4fd22b3fd2c26254412d012f"
+            "ref": "6ebc97619678d65524a10215585a6bfa00daca51"
         }
     }
 }

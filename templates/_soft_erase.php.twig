@@ -1,21 +1,16 @@
         /*
          * Soft-erase (itErased) :
-         *  - true  = écrasement — nécessite itDeleted = true au préalable, par l'auteur de la suppression ;
+         *  - true  = écrasement — nécessite itDeleted = true au préalable, par l'auteur de la suppression ou le rôle
+         *            {{ admin_role|raw }} ;
          *  - false = restauration — réservée au rôle {{ admin_role|raw }}.
          */
         if ($data->itErased !== null) {
-            $currentUser = $this->security->getUser();
-
             if ($data->itErased === true && !$entity->isItDeleted()) {
                 throw new AppUnprocessableException("La ressource doit d'abord être supprimée avant d'être écrasée.");
             }
 
-            if ($data->itErased === true) {
-                $deletedBy = $entity->getDeletedBy();
-
-                if ($currentUser === null || $deletedBy === null || $currentUser->getUserIdentifier() !== $deletedBy->getUserIdentifier()) {
-                    throw new AppAccessDeniedException("Seul l'utilisateur ayant supprimé cette ressource peut l'écraser.");
-                }
+            if ($data->itErased === true && !$this->isDeleterOrAdmin($entity)) {
+                throw new AppAccessDeniedException("Seul l'auteur de la suppression ou un administrateur peut écraser cette ressource.");
             }
 
             if ($data->itErased === false && !$this->security->isGranted({{ admin_role|json_encode|raw }})) {
@@ -32,6 +27,6 @@
             }
 
             if ($data->itErased === true && $oldValue === false) {
-                $entity->setErasedBy($currentUser);
+                $entity->setErasedBy({% include '_soft_author_expr.php.twig' %});
             }
         }
